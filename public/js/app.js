@@ -394,7 +394,53 @@ function toggleWikiItemExpand(itemId) {
  * 「分析する」ボタンを押したときだけ /api/recommend を呼ぶ(自動実行しない、設計書1参照)。
  * 分析結果は settings.preferenceAnalysis に保存し、次回タブを開いたときに再表示する。 */
 const PREFERENCE_MIN_RATED_ENTRIES = 5;
+// web_search込みで実測1分程度かかることがあるため、進捗バーは実時間に対する見込み進捗を表示する(サーバーは単発レスポンスで本当の進捗は返さない)。
+const PREFERENCE_ANALYZE_ESTIMATED_MS = 60000;
 let _preferenceAnalyzing = false;
+let _preferenceAnalyzeStartedAt = 0;
+let _preferenceAnalyzeTimer = null;
+
+function preferenceAnalyzingStatusText() {
+  const elapsed = Date.now() - _preferenceAnalyzeStartedAt;
+  if (elapsed < 15000) return 'あなたの記録の傾向を調べています…';
+  if (elapsed < 35000) return '似た豆をWeb検索しています…';
+  return 'もう少しで完了します…(1分程度かかることがあります)';
+}
+
+function preferenceAnalyzingProgressPercent() {
+  const elapsed = Date.now() - _preferenceAnalyzeStartedAt;
+  return Math.min(95, (elapsed / PREFERENCE_ANALYZE_ESTIMATED_MS) * 100);
+}
+
+// 1秒ごとにDOMを直接書き換え、再描画せずに進捗バー/テキストだけ更新する。
+// 好み画面は他タブへ切り替えてもDOMごと破棄されない(showScreenはdisplay切替のみ)ため、
+// ユーザーが豆/日々/豆知識タブを見ている間も分析(fetch)はバックグラウンドで継続する。
+function tickPreferenceAnalyzingProgress() {
+  const bar = document.getElementById('preference-analysis-progress-bar');
+  const text = document.getElementById('preference-analysis-loading-text');
+  if (bar && text) {
+    bar.style.width = preferenceAnalyzingProgressPercent() + '%';
+    text.textContent = preferenceAnalyzingStatusText();
+  }
+}
+
+// 好みタブ以外を見ている間も分析中であることが分かるよう、ボトムナビのアイコンに
+// 点滅バッジを出す(分析自体はこの表示と無関係に継続している)。
+function updateNavAnalyzingBadge() {
+  document.getElementById('nav-preference').classList.toggle('analyzing', _preferenceAnalyzing);
+}
+
+// 成功時、95%止まりのバーを100%まで一気に進めて「完了しました」を一瞬見せてから
+// 結果表示に切り替える(進捗が尻切れにならないようにする演出)。
+function snapPreferenceAnalyzingProgressToComplete() {
+  const bar = document.getElementById('preference-analysis-progress-bar');
+  const text = document.getElementById('preference-analysis-loading-text');
+  if (!bar || !text) return Promise.resolve();
+  bar.style.transition = 'width 0.4s ease';
+  bar.style.width = '100%';
+  text.textContent = '完了しました';
+  return new Promise((resolve) => setTimeout(resolve, 400));
+}
 
 // 記録した豆の種類数・日々の記録総数・★評価付き件数・記録開始からの日数を集計する。
 function computePreferenceSummary() {
@@ -496,7 +542,12 @@ function renderPreferenceScreen() {
     const hasNew = analysis && ratedCount > analysis.basedOnCount;
     const analyzeLabel = !analysis ? '分析する' : (hasNew ? '更新する' : '再分析する');
     const analyzingHtml = _preferenceAnalyzing
-      ? `<div class="preference-analysis-loading">分析しています…(10〜30秒程度)</div>`
+      ? `
+        <div class="preference-analysis-loading">
+          <div class="preference-analysis-progress-track"><div class="preference-analysis-progress-bar" id="preference-analysis-progress-bar" style="width:${preferenceAnalyzingProgressPercent()}%"></div></div>
+          <div id="preference-analysis-loading-text">${preferenceAnalyzingStatusText()}</div>
+        </div>
+      `
       : '';
     analysisSectionHtml = `
       <div class="preference-section-title">AI傾向分析・おすすめ</div>
@@ -524,7 +575,10 @@ async function runPreferenceAnalysis() {
   if (rated.length < PREFERENCE_MIN_RATED_ENTRIES) return;
 
   _preferenceAnalyzing = true;
+  _preferenceAnalyzeStartedAt = Date.now();
   renderPreferenceScreen();
+  updateNavAnalyzingBadge();
+  _preferenceAnalyzeTimer = setInterval(tickPreferenceAnalyzingProgress, 1000);
 
   try {
     const res = await fetch(API_BASE + '/api/recommend', {
@@ -541,10 +595,17 @@ async function runPreferenceAnalysis() {
       basedOnCount: rated.length,
     };
     saveSettings();
+    clearInterval(_preferenceAnalyzeTimer);
+    _preferenceAnalyzeTimer = null;
+    await snapPreferenceAnalyzingProgressToComplete();
+    showToast('AI傾向分析が完了しました');
   } catch (_) {
     showToast('分析に失敗しました。しばらくしてからお試しください');
   } finally {
+    clearInterval(_preferenceAnalyzeTimer);
+    _preferenceAnalyzeTimer = null;
     _preferenceAnalyzing = false;
+    updateNavAnalyzingBadge();
     renderPreferenceScreen();
   }
 }
