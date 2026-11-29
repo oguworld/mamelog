@@ -1861,10 +1861,18 @@ async function init() {
   await ensureBeanOrder();
   renderRoastFilterChips();
   switchNav(settings.startupScreen === 'days' ? 'days' : 'beans');
-  window.addEventListener('resize', () => {
+  const readjustCurrentScreen = () => {
     const current = ALL_SCREENS.find((s) => document.getElementById('screen-' + s).classList.contains('visible'));
     if (current) adjustScreenPadding(current);
-  });
+  };
+  window.addEventListener('resize', readjustCurrentScreen);
+  // 初回起動時、Zen Maru Gothic(Google Fonts)の読み込みがheaderEl.offsetHeight計測より
+  // 遅れると、フォールバックフォントの低いheader高さでpadding-topが固定されてしまい、
+  // フォント切り替わり後にposition:fixedのヘッダーがチップ行等を覆い隠して消えて見える
+  // (ボトムナビ切り替えで再計測されるまで直らない)。フォント確定後に再計測して直す。
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(readjustCurrentScreen);
+  }
 }
 
 init();
