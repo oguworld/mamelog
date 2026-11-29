@@ -187,6 +187,31 @@
     .audience-list li:last-child { border-bottom: 2px solid var(--sand); }
     .audience-list li span { font-size: 22px; line-height: 1; }
 
+    /* ── CTA DOWNLOAD(アイコン+見出し+ストアバッジを中央寄せ。sg-weekend-appの
+       cta-bottom踏襲、Bean Diary配色) ── */
+    .cta-download {
+      background: var(--caramel-pale);
+      padding: 88px clamp(20px, 5vw, 56px);
+      text-align: center;
+    }
+    .cta-download-icon {
+      width: 96px; height: 96px;
+      border-radius: 22px;
+      box-shadow: 0 8px 24px rgba(59,36,24,0.18), 0 2px 8px rgba(59,36,24,0.1);
+      margin-bottom: 24px;
+    }
+    .cta-download h2 {
+      font-size: clamp(24px, 5vw, 36px);
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+    .cta-download p {
+      color: var(--text-muted);
+      margin-bottom: 36px;
+      font-size: 15px;
+    }
+    .cta-download-badge img { display: block; height: 54px; width: auto; margin: 0 auto; }
+
     /* ── PRIVACY ── */
     .privacy-box {
       background: var(--caramel-pale);
@@ -353,6 +378,16 @@
     <div class="privacy-box">
       <strong>プライバシーについて:</strong> アカウント登録・ログインは不要です。豆の情報・日々の記録・写真などの個人データは、お使いの端末内にのみ保存され、運営者のサーバーに保存されることはありません。写真からの自動入力・好み分析の機能を使った場合のみ、該当データが解析のため外部のAIサービスに送信されます(自動入力はいつでもオフにできます)。
     </div>
+  </section>
+
+  <!-- CTA DOWNLOAD -->
+  <section class="cta-download">
+    <img src="/icons/icon-512.png" alt="Bean Diary" class="cta-download-icon">
+    <h2>今すぐ始めよう</h2>
+    <p>無料でご利用いただけます。</p>
+    <a href="https://apps.apple.com/sg/app/bean-diary/id6837950840" class="cta-download-badge" target="_blank" rel="noopener">
+      <img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/ja-jp" alt="Download on the App Store">
+    </a>
   </section>
 
   <!-- FOOTER -->

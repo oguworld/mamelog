@@ -17,6 +17,26 @@ const _isCapacitorApp = Boolean(
 );
 const API_BASE = _isCapacitorApp ? 'https://coffee.willoa.net' : '';
 
+/* ══════════════════════════════════════════════
+ * ネイティブアプリ内の外部サイトリンク
+ * ネイティブアプリのWebViewを外部サイトへそのまま遷移させると、ブラウザの
+ * タブ・戻るボタンに相当するUIが一切ないため元のアプリに戻れなくなる
+ * (sg-bus-navi/sg-weekend-appで既出の既知バグパターン)。対象リンクは
+ * @capacitor/browser で in-appブラウザ(システム標準の「完了」ボタンで
+ * 確実にアプリへ戻れる)として開くことで解決する。 */
+if (_isCapacitorApp) {
+  document.addEventListener('click', (event) => {
+    const anchor = event.target.closest('#settings-website-link, #settings-sister-app-link');
+    if (!anchor) return;
+    const href = anchor.getAttribute('href') || '';
+    if (!href) return;
+    event.preventDefault();
+    if (window.Capacitor.Plugins && window.Capacitor.Plugins.Browser) {
+      window.Capacitor.Plugins.Browser.open({ url: href });
+    }
+  });
+}
+
 /* ══════════════════════ タッチ対応ガード ══════════════════════
  * iOS WKWebView上でのタップ不具合(姉妹アプリで過去に発生)に備えたフック。
  * 現時点ではtouchend委譲は未実装のため常にfalse(=clickを常に許可)を返すだけの
