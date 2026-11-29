@@ -78,9 +78,14 @@ CSS変数の二層構造(ベース変数→意味的エイリアス、SGBusNavi�
 - `appId`: **`net.willoa.coffee`**(SGBusNaviの`net.willoa.bus`の命名規則に合わせる)
 - `webDir: '../public'`のローカルバンドル方式
 - 証明書: `fastlane match`不使用。OpenSSL(`-legacy`必須)で`.p12`+プロビジョニングプロファイルを自前生成し、GitHub Secretsにbase64で登録(`sg-bus-navi/ios-app/README.md`の手順をそのまま流用)
-- CI: `release`ブランチpush→GitHub Actions(macOS)→`cap add ios`→アイコン/スプラッシュ生成→`cap sync ios`→iOS最低バージョン15.0パッチ→`pod install`→Info.plist設定(カメラ権限含む)→Fastlane→TestFlight(社内のみ、Apple審査不要)
+- CI: `release`ブランチpush→GitHub Actions(macOS)→`cap add ios`→アイコン/スプラッシュ生成→`cap sync ios`→iOS最低バージョン15.0パッチ→`pod install`→Info.plist設定(カメラ権限含む)→Fastlane(`deploy`レーン)→TestFlight(社内のみ、Apple審査不要)
 - 新規にApple Developer上でApp ID登録・TestFlight内部テスターグループ設定が必要(ユーザー側の作業)
 - GitHubリポジトリは`oguworld/<repo名>`形式でpublic想定(sg-bus-naviと同じ)
+- **本番App Store審査提出(2026-11-29〜対応、sg-weekend-appの構成を踏襲)**: `release`ブランチpushでは起動しない、`workflow_dispatch`専用の別ワークフロー
+  - `.github/workflows/ios-release-production.yml`: 新規ビルド→Fastlane`release_production`レーンで審査提出(`automatic_release:true`で承認後に自動公開)。`confirm=SUBMIT`の厳密一致必須、`release_notes`(App Store「新機能」欄)は省略可の任意入力
+  - `.github/workflows/ios-submit-existing-draft.yml`: 新規ビルドを行わず、App Store Connect上に人間が用意済みのドラフトをそのまま審査提出する専用ルート(`confirm=SUBMIT`必須)
+  - `.github/workflows/ios-asc-status.yml`: 読み取り専用。審査待ち/審査中の版が無いかを確認するだけで、変更系APIは呼ばない。**本番審査提出前に必ず実行する**(前の審査が終わっていない状態で次のリリースを始めるとFastlaneが失敗するため)
+  - メタデータ・スクリーンショット(説明文・カテゴリ・年齢レーティング・価格・プライバシー申告・サポート/マーケティングURL等)はリポジトリ管理にせず、App Store Connect側で人間が事前に用意したものをそのまま使う。自動化対象は「次のビルドの審査提出」のみ
 
 ## 日々タブ(月カレンダー+年またぎ比較、2026-11-28変更)
 - 旧仕様の時系列フィード(今日/昨日/日付ごとのグルーピング)から、月カレンダー表示に変更。「3年日記」「5年日記」(同じ月日を複数年並べて振り返る紙の日記フォーマット)のデジタル版として設計
@@ -93,7 +98,7 @@ CSS変数の二層構造(ベース変数→意味的エイリアス、SGBusNavi�
 日本語UI固定。SG在住Naviの`data-i18n`+`STRINGS.ja`機構は導入しない(SGBusNaviが英語固定でi18n機構を導入していない前例と同じ判断。過剰な抽象化を避ける)。文字列は直接HTML/JSに日本語で書く。
 
 ## スコープ外(初版で作らないもの)
-味のレーダーチャート(豆単体の味評価は別途実装済み。「傾向」としての統計画面は「好み」タブの記録サマリー+AI分析で限定的に対応済み、2026-11-24)・並び替え/フィルタ拡張・JSONエクスポート単体機能・SG店舗情報との連携・日々のメモへの味タグ付け・「今日の一杯」リマインド・クラウド同期・アカウント機能・通知/リマインド設定・本番App Store審査提出(今回のゴールはTestFlightまで)。
+味のレーダーチャート(豆単体の味評価は別途実装済み。「傾向」としての統計画面は「好み」タブの記録サマリー+AI分析で限定的に対応済み、2026-11-24)・並び替え/フィルタ拡張・JSONエクスポート単体機能・SG店舗情報との連携・日々のメモへの味タグ付け・「今日の一杯」リマインド・クラウド同期・アカウント機能・通知/リマインド設定・Androidアプリ化(iOSのみ)。
 
 ## 開発フロー
 このリポジトリも`sg-weekend-app`と同じ規約に従う: 新機能・複数ファイルに跨る修正はplanner→orchestrator(builder→checker→closer)の順。設計の経緯は`.claude/plan.md`に末尾追記(「設計書N」の連番、このリポジトリ専用に1から開始)。

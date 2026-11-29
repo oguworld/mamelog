@@ -58,4 +58,163 @@ platform :ios do
       notify_external_testers:           false
     )
   end
+
+  # 本番App Store審査提出(sg-weekend-app/release_productionレーンと同じ構成)。
+  # push時の`deploy`レーン(TestFlight配信)とは完全に分離し、workflow_dispatchのみで起動する。
+  # メタデータ・スクリーンショットはリポジトリ管理にせず、App Store Connect側に既に
+  # 人間が用意したものをそのまま使う(今回自動化するのは「次のビルドの審査提出」のみ)。
+  # release_notesが指定された場合のみ、deliver経由で「新機能」欄(ja)を更新する
+  # (skip_metadata:trueのままだと「新機能」欄がApple側の必須チェックで弾かれるため)。
+  desc "Build and submit for App Store review (fully automatic, workflow_dispatch only)"
+  lane :release_production do
+    setup_ci if ENV['CI']
+
+    cert_path = File.join(Dir.tmpdir, "dist.p12")
+    File.binwrite(cert_path, Base64.decode64(ENV['DIST_CERT_BASE64']))
+    import_certificate(
+      certificate_path:     cert_path,
+      certificate_password: ENV['DIST_CERT_PASSWORD'],
+      keychain_name:        "fastlane_tmp_keychain",
+      keychain_password:    ""
+    )
+
+    profile_path = File.join(Dir.tmpdir, "profile.mobileprovision")
+    File.binwrite(profile_path, Base64.decode64(ENV['PROVISION_PROFILE_BASE64']))
+    install_provisioning_profile(path: profile_path)
+
+    update_code_signing_settings(
+      use_automatic_signing: false,
+      team_id:               ENV['APPLE_TEAM_ID'],
+      bundle_identifier:     "net.willoa.coffee",
+      code_sign_identity:    "Apple Distribution",
+      profile_name:          "beandiary_appstore",
+      path:                  "ios/App/App.xcodeproj"
+    )
+
+    app_version = ENV['APP_VERSION'] || "1.0.0"
+
+    build_app(
+      workspace:      "ios/App/App.xcworkspace",
+      scheme:         "App",
+      export_method:  "app-store",
+      xcargs:         "DEVELOPMENT_TEAM=#{ENV['APPLE_TEAM_ID']} CODE_SIGN_STYLE=Manual CURRENT_PROJECT_VERSION=#{ENV['BUILD_NUMBER']} MARKETING_VERSION=#{app_version}",
+      export_options: {
+        teamID:               ENV['APPLE_TEAM_ID'],
+        provisioningProfiles: { "net.willoa.coffee" => "beandiary_appstore" }
+      }
+    )
+
+    api_key = app_store_connect_api_key(
+      key_id:      ENV['ASC_KEY_ID'],
+      issuer_id:   ENV['ASC_ISSUER_ID'],
+      key_content: ENV['ASC_PRIVATE_KEY']
+    )
+
+    release_notes     = ENV['RELEASE_NOTES']
+    has_release_notes = !(release_notes.nil? || release_notes.strip.empty?)
+
+    deliver_options = {
+      api_key:                    api_key,
+      app_identifier:             "net.willoa.coffee",
+      skip_metadata:              !has_release_notes,
+      skip_screenshots:           true,
+      skip_binary_upload:         false,
+      submit_for_review:          true,
+      automatic_release:         true,
+      force:                      true,
+      # App Store Connect APIキー認証ではprecheckがIn-app purchasesを確認できず例外で
+      # 落ちるfastlane既知の制限(Bean DiaryはIn-app purchases非搭載のため不要なチェック)。
+      run_precheck_before_submit: false
+    }
+
+    deliver_options[:release_notes] = { "ja" => release_notes } if has_release_notes
+
+    deliver(deliver_options)
+  end
+
+  # App Store Connect上に人間が事前に用意した既存ドラフト/ビルドを、新規ビルドなしで
+  # そのまま審査提出する専用レーン。skip_binary_upload:trueのため、新しいバイナリは作らない。
+  desc "Submit an existing App Store Connect draft/build for review without building a new binary"
+  lane :submit_existing_draft do
+    api_key = app_store_connect_api_key(
+      key_id:      ENV['ASC_KEY_ID'],
+      issuer_id:   ENV['ASC_ISSUER_ID'],
+      key_content: ENV['ASC_PRIVATE_KEY']
+    )
+
+    release_notes     = ENV['RELEASE_NOTES']
+    has_release_notes = !(release_notes.nil? || release_notes.strip.empty?)
+
+    deliver_options = {
+      api_key:                    api_key,
+      app_identifier:             "net.willoa.coffee",
+      skip_binary_upload:         true,
+      skip_screenshots:           true,
+      skip_metadata:              !has_release_notes,
+      submit_for_review:          true,
+      automatic_release:         true,
+      force:                      true,
+      run_precheck_before_submit: false
+    }
+
+    deliver_options[:release_notes] = { "ja" => release_notes } if has_release_notes
+
+    deliver(deliver_options)
+  end
+
+  # App Store Connectの審査の列に「審査待ち/審査中」の版が無いかを読み取りだけで確認する。
+  # releaserがリリースを始める前に実行する(前の審査が終わっていない状態で次のリリースを
+  # 始めると、Fastlaneがその版を書き換えようとして失敗するため)。変更系APIは一切呼ばない。
+  desc "Read-only: list App Store versions and fail if any version is waiting for / in review"
+  lane :asc_status do
+    api_key = app_store_connect_api_key(
+      key_id:      ENV['ASC_KEY_ID'],
+      issuer_id:   ENV['ASC_ISSUER_ID'],
+      key_content: ENV['ASC_PRIVATE_KEY']
+    )
+
+    queue_states = %w[WAITING_FOR_REVIEW IN_REVIEW]
+    warn_states  = %w[PREPARE_FOR_SUBMISSION READY_FOR_REVIEW WAITING_FOR_EXPORT_COMPLIANCE
+                      PENDING_DEVELOPER_RELEASE PENDING_APPLE_RELEASE
+                      REJECTED DEVELOPER_REJECTED METADATA_REJECTED INVALID_BINARY]
+
+    state_of = lambda do |v|
+      st = v.respond_to?(:app_store_state) ? v.app_store_state.to_s : ""
+      st = v.respond_to?(:app_version_state) ? v.app_version_state.to_s : "" if st.empty?
+      st
+    end
+
+    versions = nil
+    begin
+      Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: api_key)
+      app = Spaceship::ConnectAPI::App.find("net.willoa.coffee")
+      raise "net.willoa.coffee のアプリが見つかりません" if app.nil?
+      versions = app.get_app_store_versions(filter: { platform: "IOS" })
+    rescue => e
+      puts "ASC_STATUS_ERROR #{e.class}: #{e.message}"
+      UI.user_error!("ASC_STATUS_ERROR: App Store Connectの状態を取得できませんでした")
+    end
+
+    unknown = versions.select { |v| state_of.call(v).empty? }
+    unless unknown.empty?
+      puts "ASC_STATUS_ERROR 状態を取得できない版があります: #{unknown.map(&:version_string).join(', ')}"
+      UI.user_error!("ASC_STATUS_ERROR: 状態を取得できない版があります")
+    end
+
+    versions.each { |v| puts "ASC_VERSION #{v.version_string} #{state_of.call(v)}" }
+
+    versions.each do |v|
+      st = state_of.call(v)
+      puts "ASC_WARN #{st} #{v.version_string}" if warn_states.include?(st)
+    end
+
+    blocked = versions.select { |v| queue_states.include?(state_of.call(v)) }
+    if blocked.empty?
+      puts "ASC_STATUS_OK"
+    else
+      detail = blocked.map { |v| "#{v.version_string}=#{state_of.call(v)}" }.join(", ")
+      puts "ASC_STATUS_BLOCKED #{detail}"
+      UI.user_error!("ASC_STATUS_BLOCKED: 審査待ち/審査中の版があります(#{detail})。前の審査が終わるまで、リリースを始めないでください。")
+    end
+  end
 end
