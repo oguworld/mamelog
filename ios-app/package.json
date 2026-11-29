@@ -1,6 +1,6 @@
 {
   "name": "beandiary-ios",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Bean Diary iOS App (Capacitor)",
   "private": true,
   "scripts": {
@@ -21,5 +21,5 @@
     "@capacitor/cli": "^6.0.0",
     "@capacitor/ios": "^6.0.0"
   },
-  "releaseNotes": "Fixed camera not launching, fixed dialog/sheet positioning, added bean deletion and drag-to-reorder."
+  "releaseNotes": "ひとこと編集で記録する豆を変更できるように対応、ひとことの入力欄を広げて複数行を入力しやすく改善。"
 }

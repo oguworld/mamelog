@@ -1395,7 +1395,11 @@ function renderDaysList() {
   wireLongPress(document.querySelectorAll('#days-list .entry-card'), (el) => openEntryActions(el.dataset.entryId));
 }
 
-function openBeanPicker() {
+// 豆選択シートは「日々」タブのクイック入力・ひとこと編集の両方から共用する。
+// targetで呼び出し元を覚えておき、選択結果の反映先をselectDaysBeanで出し分ける。
+let _beanPickerTarget = 'quick-entry';
+function openBeanPicker(target) {
+  _beanPickerTarget = target || 'quick-entry';
   const overlay = document.getElementById('bean-picker-overlay');
   const list = document.getElementById('bean-picker-list');
   const active = activeBeans();
@@ -1413,8 +1417,12 @@ function closeBeanPicker() {
   document.getElementById('bean-picker-overlay').classList.remove('visible');
 }
 function selectDaysBean(beanId) {
-  _daysSelectedBeanId = beanId;
-  updateQuickEntryBeanLabel();
+  if (_beanPickerTarget === 'entry-edit' && _entryEditSetBean) {
+    _entryEditSetBean(beanId);
+  } else {
+    _daysSelectedBeanId = beanId;
+    updateQuickEntryBeanLabel();
+  }
   closeBeanPicker();
 }
 
@@ -1482,6 +1490,7 @@ async function submitQuickEntry() {
 }
 
 let _actionEntryId = null;
+let _entryEditSetBean = null;
 
 function openEntryActions(entryId) {
   _actionEntryId = entryId;
@@ -1502,20 +1511,33 @@ function startEditEntry() {
   const brewInput = document.getElementById('entry-edit-brew');
   const saveBtn = document.getElementById('entry-edit-save-btn');
   const cancelBtn = document.getElementById('entry-edit-cancel-btn');
+  const beanThumb = document.getElementById('entry-edit-bean-thumb');
+  const beanLabel = document.getElementById('entry-edit-bean-label');
   input.value = entry.text || '';
-  autoGrowTextarea(input);
   brewInput.value = entry.brew || '';
   let editRating = entry.rating || 0;
+  let editBeanId = entry.beanId;
   function renderEditRating() {
     renderStarInput('entry-edit-rating', editRating, (v) => { editRating = v; renderEditRating(); });
   }
+  function renderEditBean() {
+    const bean = beansCache.find((b) => b.id === editBeanId);
+    beanLabel.textContent = bean ? bean.name : '豆を選ぶ';
+    beanThumb.style.cssText = bean ? beanThumbStyle(bean) : '';
+    beanThumb.innerHTML = bean && bean.photo ? '' : beanIconSvg(24);
+  }
   renderEditRating();
+  renderEditBean();
+  _entryEditSetBean = (beanId) => { editBeanId = beanId; renderEditBean(); };
   overlay.classList.add('visible');
+  // overlayがdisplay:noneの間はscrollHeightが0になるため、visible化した後に計測する
+  autoGrowTextarea(input);
 
   function cleanup() {
     overlay.classList.remove('visible');
     saveBtn.removeEventListener('click', onSave);
     cancelBtn.removeEventListener('click', onCancel);
+    _entryEditSetBean = null;
   }
   async function onSave() {
     const newText = input.value.trim();
@@ -1523,9 +1545,11 @@ function startEditEntry() {
       showToast('ひとこと、または写真が必要です');
       return;
     }
+    if (!editBeanId) { showToast('豆を選んでください'); return; }
     entry.text = newText;
     entry.rating = editRating || 0;
     entry.brew = brewInput.value.trim();
+    entry.beanId = editBeanId;
     await dbPut('entries', entry);
     cleanup();
     renderBeansList();
