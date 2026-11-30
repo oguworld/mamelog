@@ -470,13 +470,21 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
   display: grid; place-items: center;
 }
 
-/* ── 豆の追加/編集フォーム ── */
+/* ── 豆の追加/編集フォーム(「ひとことを追加」画面でも共用) ──
+   キャンセル/保存のテキスト幅が違う(例:「キャンセル」5文字 vs「保存」2文字)ため、
+   単純なjustify-content:space-betweenだと中央のタイトルが短い方のボタン側へ
+   寄ってしまう(実機報告、2026-11-30)。左右ボタンをflex:1で同じ伸び幅にし、
+   余白を均等に配分することでタイトルを文字数に関係なく常に中央にする */
 .add-header {
-  padding: 56px 20px 10px; display: flex; align-items: center; justify-content: space-between;
+  padding: 56px 20px 10px; display: flex; align-items: center; gap: 8px;
 }
-.add-header .link-btn { min-height: 44px; display: flex; align-items: center; font-size: 15px; color: var(--text-muted); background: none; border: 0; cursor: pointer; padding: 0; }
+.add-header .link-btn {
+  flex: 1; min-height: 44px; display: flex; align-items: center; font-size: 15px;
+  color: var(--text-muted); background: none; border: 0; cursor: pointer; padding: 0;
+}
+.add-header .link-btn:last-of-type { justify-content: flex-end; }
 .add-header .link-btn.primary { font-weight: 700; color: var(--caramel); }
-.add-header h1 { margin: 0; font-size: 17px; font-weight: 700; }
+.add-header h1 { margin: 0; font-size: 17px; font-weight: 700; flex: none; white-space: nowrap; }
 
 .add-form { padding: 0 20px 24px; display: flex; flex-direction: column; gap: 14px; }
 
