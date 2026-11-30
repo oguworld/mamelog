@@ -311,12 +311,6 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 .round-btn.ghost.recording { background: var(--danger); color: var(--warm-white); animation: voice-pulse 1s ease-in-out infinite; }
 @keyframes voice-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
-.quick-entry-body { display: flex; flex-direction: column; gap: 10px; }
-#quick-entry-overlay .confirm-dialog { position: relative; }
-/* top:12pxだと32px分のボタン自身がダイアログのpadding(24px)に食い込み、直下の
-   記録する豆バーと重なってしまっていた(2026-11-30実機報告)。ダイアログの外側・
-   右上に浮かせる(写真ライトボックスの閉じるボタンと同じ考え方)ことで重なりを無くす */
-.sheet-close-btn { position: absolute; top: -44px; right: 0; z-index: 1; }
 /* ☕豆へのひとこと・📝日常のひとことの2ブロック(設計書2、トグルではなく常時両方表示) */
 .entry-kind-block { display: flex; flex-direction: column; gap: 8px; border-radius: 16px; padding: 12px; }
 .entry-kind-block.taste { background: var(--caramel-pale); }
@@ -660,20 +654,14 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
    ネイティブアプリ(ノッチ/Dynamic Island)はSafariのアドレスバーと違いビューポートの
    y=0が画面物理上端と一致するため、固定40pxだけではステータスバーに近すぎる。
    .screen-headerと同じくenv(safe-area-inset-top)を加算して余白を確保する */
-#quick-entry-overlay, #entry-edit-overlay {
-  /* align-items:centerにすると(Keyboard.resize:'none'のため)キーボード表示時に
-     下部のボタンが隠れる既知の問題があるため、flex-startのまま上余白を増やして
-     画面中央寄りに見せる(実機フィードバック、2026-11-28)。シート自身の
-     max-height+overflow-yが安全弁になるので、画面が低い端末でも溢れた分は
-     シート内でスクロールするだけで崩れない */
+/* 新規ひとこと入力(quick-entry-overlay)は2026-11-30にモーダルをやめて通常スクリーン
+   (screen-quick-entry)に変更したため、このtop寄せ対応は編集シートのみに残す。
+   編集シートは1種別分のフォームのみで縦に長くなりにくいが、万一溢れてもmax-height+
+   overflow-yが安全弁になる */
+#entry-edit-overlay {
   align-items: flex-start; padding-top: calc(15vh + env(safe-area-inset-top, 0px));
 }
-/* 上記のpadding-top分を差し引いたmax-heightにしないと、シート自身は自分のmax-height
-   以内に収まっていても、padding-topで押し下げられた結果シート下端がビューポートの外に
-   はみ出す(overlay自体はスクロールしないため、はみ出た分は本当に見えなくなる)。
-   下に24pxの余白も確保し、送信ボタンが画面の一番下ギリギリに張り付かないようにする
-   (設計書2で縦に長くなったため顕在化、2026-11-30) */
-#quick-entry-overlay .confirm-dialog, #entry-edit-overlay .confirm-dialog {
+#entry-edit-overlay .confirm-dialog {
   max-height: calc(100vh - 15vh - env(safe-area-inset-top, 0px) - 24px);
 }
 .confirm-dialog {

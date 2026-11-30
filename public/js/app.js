@@ -300,7 +300,7 @@ function renderSettingsScreen() {
 }
 
 /* ══════════════════════ 画面遷移 ══════════════════════ */
-const ALL_SCREENS = ['beans', 'days', 'wiki', 'preference', 'add', 'settings'];
+const ALL_SCREENS = ['beans', 'days', 'wiki', 'preference', 'add', 'settings', 'quick-entry'];
 
 // メインFABはどの主要タブ(豆/日々/豆知識)からでも共通。タップすると「豆を追加」
 // 「ひとことを追加」を選べる小さなメニューがFABの真上に開く。
@@ -334,7 +334,7 @@ function showScreen(name) {
   ALL_SCREENS.forEach((s) => {
     document.getElementById('screen-' + s).classList.toggle('visible', s === name);
   });
-  document.getElementById('bottom-nav').style.display = name === 'settings' ? 'none' : 'flex';
+  document.getElementById('bottom-nav').style.display = (name === 'settings' || name === 'quick-entry') ? 'none' : 'flex';
   const showFab = name === 'beans' || name === 'days' || name === 'wiki';
   document.getElementById('quick-entry-fab-layer').style.display = showFab ? 'block' : 'none';
   adjustScreenPadding(name);
@@ -1626,6 +1626,8 @@ function openQuickEntryForBean(beanId, event) {
   openQuickEntrySheetFromFab();
 }
 
+// モーダルだとキーボード表示時に下部が隠れる・中央寄せが崩れる問題があったため、
+// 豆の追加/編集画面(screen-add)と同じ通常スクリーン方式にした(2026-11-30、実機報告)。
 function openQuickEntrySheetFromFab() {
   const textInput = document.getElementById('quick-entry-text');
   const dailyInput = document.getElementById('quick-entry-daily-text');
@@ -1639,26 +1641,10 @@ function openQuickEntrySheetFromFab() {
   renderQuickEntryRating();
   renderQuickEntryPhotos();
   updateQuickEntryBeanLabel();
-  document.getElementById('quick-entry-overlay').classList.add('visible');
-  document.getElementById('quick-entry-fab-layer').style.display = 'none';
+  showScreen('quick-entry');
 }
 function closeQuickEntrySheet() {
-  document.getElementById('quick-entry-overlay').classList.remove('visible');
-  const onMainTab = ['beans', 'days', 'wiki'].some((s) => document.getElementById('screen-' + s).classList.contains('visible'));
-  document.getElementById('quick-entry-fab-layer').style.display = onMainTab ? 'block' : 'none';
-}
-
-// バックドロップタップ時、入力中(フォーカス中の<input>/<textarea>がある)ならキーボードを
-// 閉じるだけに留め、シートは閉じない(誤爆クローズ対策、設計書2)。フォーカスが無ければ
-// 従来通りシートを閉じる。
-function dismissKeyboardOrCloseSheet(event, closeFn) {
-  if (event.target !== event.currentTarget) return;
-  const active = document.activeElement;
-  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
-    active.blur();
-    return;
-  }
-  closeFn();
+  switchNav(_lastMainTab);
 }
 
 /* ══════════════════════ ひとこと(Entry)の追加・編集・削除 ══════════════════════
