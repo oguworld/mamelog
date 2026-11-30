@@ -1,6 +1,6 @@
 {
   "name": "mamelog",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Bean Diary - コーヒー豆と日々の記録PWA",
   "private": true,
   "main": "server.js",

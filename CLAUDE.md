@@ -61,6 +61,14 @@
 
 ## カメラ
 `@capacitor/camera`を新規導入する(ネイティブ`<input capture>`方式は不採用。Capacitor WKWebView上での動作安定性とカメラ/ライブラリの明示選択UIのため)。iOS `Info.plist`に`NSCameraUsageDescription`・`NSPhotoLibraryUsageDescription`の追加が必須(CIワークフローにPlistBuddyステップを追加、SGBusNaviが位置情報キーを追加した時と同型の変更)。
+- 日々のひとことの写真は`Camera.pickImages({limit})`でフォトライブラリから最大3枚(`MAX_QUICK_ENTRY_PHOTOS`)まで複数選択できる(豆本体の写真は従来通り`getPhoto({source:'PROMPT'})`で単発のまま)。Web版は`<input type="file" multiple>`にフォールバック
+- 写真サムネイル(日々の記録・入力中の添付)はタップで拡大表示するライトボックスを持つ(アルバム一覧機能ではなく単純な拡大表示のみ)
+
+## 音声入力
+日々のひとこと入力欄にWeb Speech API(ブラウザ版)+ `@capacitor-community/speech-recognition`(ネイティブアプリ版)を併用する。SafariのWKWebViewはWeb Speech API未対応のため、ネイティブアプリでは`window.Capacitor.Plugins.SpeechRecognition`を使う(Cameraプラグインと同じくESモジュールimportは使わずグローバル経由)。iOS `Info.plist`に`NSMicrophoneUsageDescription`・`NSSpeechRecognitionUsageDescription`の追加が必須。
+
+## フィードバック(設定画面、2026-11-30追加)
+設定画面の「フィードバック」セクションから自由記述を送信すると、`POST /api/feedback`経由でLINEに通知が届く(SG在住Naviと同じLINE公式アカウント・同じ通知先ユーザーを共用、環境変数`LINE_CHANNEL_ACCESS_TOKEN`・`LINE_USER_ID`はVPS上の`.env`にSG在住Naviと同じ値を設定済み)。フィードバック本文はサーバーに保存せず、LINEへの中継のみ(ステートレス)。レート制限は`feedbackLimiter`(1分あたり5回)。
 
 ## デザイン(SG在住Navi/SGBusNaviの柳グリーンは踏襲しない)
 SPEC.md本来のクリーム/エスプレッソ/キャラメル配色・Zen Maru Gothicフォントを採用し、Bean Diary独自の世界観を優先する。ただし以下の**操作性の基本条件**は既存アプリ(sg-weekend-app実測)と揃える:

@@ -251,6 +251,14 @@
         </div>
       </div>
     </div>
+
+    <div class="settings-section">
+      <div class="settings-section-title">フィードバック</div>
+      <div class="settings-card feedback-card">
+        <textarea id="feedback-text" class="quick-entry-textfield" rows="4" placeholder="改善要望・バグ報告など、なんでもどうぞ"></textarea>
+        <button class="feedback-send-btn" id="feedback-send-btn" onclick="if(!_touchGuard()) sendFeedback()">📨 送信する</button>
+      </div>
+    </div>
   </section>
 
   <!-- ══════════════════════ ボトムナビ ══════════════════════ -->
@@ -296,6 +304,7 @@
   </div>
 
   <input type="file" id="photo-input" accept="image/*" hidden>
+  <input type="file" id="photo-input-multi" accept="image/*" multiple hidden>
   <input type="file" id="restore-input" accept="application/json" hidden onchange="if(!_touchGuard()) importBackup(event)">
 
   <!-- 「今日の一言」入力シート(FABから開く。日々タブ/豆の詳細で共用) -->
@@ -385,6 +394,20 @@
         <button class="cancel" id="entry-edit-cancel-btn">キャンセル</button>
         <button class="ok" id="entry-edit-save-btn">保存</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 写真を大きく見るライトボックス(小さいサムネイル共通。アルバム機能ではなく単純な拡大表示) -->
+  <div class="overlay" id="photo-lightbox-overlay" onclick="if(event.target===this) closePhotoLightbox()">
+    <div class="photo-lightbox">
+      <button class="photo-lightbox-close" aria-label="閉じる" onclick="closePhotoLightbox()">✕</button>
+      <img id="photo-lightbox-img" src="" alt="写真">
+      <button class="photo-lightbox-nav prev" id="photo-lightbox-prev" aria-label="前の写真" onclick="stepPhotoLightbox(-1, event)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button class="photo-lightbox-nav next" id="photo-lightbox-next" aria-label="次の写真" onclick="stepPhotoLightbox(1, event)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
     </div>
   </div>
 

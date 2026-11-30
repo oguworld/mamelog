@@ -247,6 +247,32 @@ async function shareApp() {
   }
 }
 
+// 設定画面のフィードバックフォーム → /api/feedback → LINE通知(サーバー側で中継のみ、保存しない)
+async function sendFeedback() {
+  const textEl = document.getElementById('feedback-text');
+  const text = textEl.value.trim();
+  if (!text) { showToast('内容を入力してください'); return; }
+  const btn = document.getElementById('feedback-send-btn');
+  btn.disabled = true;
+  try {
+    const res = await fetch(API_BASE + '/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text }),
+    });
+    if (res.ok) {
+      textEl.value = '';
+      showToast('送信しました。ありがとうございます');
+    } else {
+      showToast('送信に失敗しました');
+    }
+  } catch (_) {
+    showToast('送信に失敗しました。通信環境を確認してください');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function toggleSetting(key) {
   settings[key] = !settings[key];
   saveSettings();
@@ -712,25 +738,42 @@ function resizeImageFile(file) {
 }
 
 function applyPickedPhoto(target, dataUrl) {
-  if (target === 'add') {
-    _pendingPhotoDataUrl = dataUrl;
-    _identifyApplied = false;
-    const preview = document.getElementById('add-photo-preview');
-    preview.style.backgroundImage = `url(${dataUrl})`;
-    preview.querySelector('svg').style.display = 'none';
-    preview.querySelector('.cam-fab').style.display = 'grid';
-    if (settings.autoFillEnabled) {
-      document.getElementById('identify-trigger').style.display = 'block';
-    }
-  } else if (target === 'days') {
-    if (_daysQuickPhotos.length >= MAX_QUICK_ENTRY_PHOTOS) { showToast(`写真は${MAX_QUICK_ENTRY_PHOTOS}枚まで添付できます`); return; }
-    _daysQuickPhotos.push(dataUrl);
-    renderQuickEntryPhotos();
-    showToast('写真を添付しました');
+  if (target !== 'add') return;
+  _pendingPhotoDataUrl = dataUrl;
+  _identifyApplied = false;
+  const preview = document.getElementById('add-photo-preview');
+  preview.style.backgroundImage = `url(${dataUrl})`;
+  preview.querySelector('svg').style.display = 'none';
+  preview.querySelector('.cam-fab').style.display = 'grid';
+  if (settings.autoFillEnabled) {
+    document.getElementById('identify-trigger').style.display = 'block';
   }
 }
 
 const MAX_QUICK_ENTRY_PHOTOS = 3;
+
+// 日々のひとことの写真は複数枚(最大MAX_QUICK_ENTRY_PHOTOS)まとめて追加できる。
+// 既存の添付数+今回選んだ枚数が上限を超える分は切り捨て、その旨をトーストで伝える。
+function addQuickEntryPhotos(dataUrls) {
+  const remaining = MAX_QUICK_ENTRY_PHOTOS - _daysQuickPhotos.length;
+  if (remaining <= 0 || !dataUrls.length) {
+    showToast(`写真は${MAX_QUICK_ENTRY_PHOTOS}枚まで添付できます`);
+    return;
+  }
+  const toAdd = dataUrls.slice(0, remaining);
+  _daysQuickPhotos.push(...toAdd);
+  renderQuickEntryPhotos();
+  showToast(dataUrls.length > toAdd.length ? `写真は${MAX_QUICK_ENTRY_PHOTOS}枚までです` : '写真を添付しました');
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(blob);
+  });
+}
 
 function renderQuickEntryPhotos() {
   const wrap = document.getElementById('quick-entry-photos');
@@ -739,7 +782,7 @@ function renderQuickEntryPhotos() {
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
     </button>` : '';
   wrap.innerHTML = _daysQuickPhotos.map((url, i) => `
-    <div class="photo-thumb-multi" style="background-image:url(${url})">
+    <div class="photo-thumb-multi" style="background-image:url(${url})" onclick="openPhotoLightbox(_daysQuickPhotos, ${i}, event)">
       <button class="photo-thumb-remove" aria-label="写真を削除" onclick="removeQuickEntryPhoto(${i}, event)">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
       </button>
@@ -759,15 +802,86 @@ function autoGrowTextarea(el) {
   el.style.height = el.scrollHeight + 'px';
 }
 
-/* ══════════════════════ 音声入力(Web Speech API) ══════════════════════
- * SafariはこのAPIに未対応(iOSのWKWebView/Capacitorアプリも同様)。その場合は
- * 対応していない旨をトーストで伝えるだけにとどめ、他の機能には影響させない。
- * ネイティブアプリで確実に使えるようにするには、別途ネイティブの音声認識
- * プラグイン(例: @capacitor-community/speech-recognition)の導入が必要。 */
+/* ══════════════════════ 写真ライトボックス(タップで拡大表示) ══════════════════════
+ * アルバム画面のような一覧機能は作らず、小さいサムネイル(entry-photo-frame・
+ * photo-thumb-multi)をタップしたときに単純に大きく見られるだけの軽量な拡大表示。
+ * 複数枚ある場合は前へ/次へで同じ写真群内を移動できる。 */
+let _lightboxPhotos = [];
+let _lightboxIndex = 0;
+
+function openPhotoLightbox(photos, index, event) {
+  if (event) event.stopPropagation();
+  if (!photos || !photos.length) return;
+  _lightboxPhotos = photos;
+  _lightboxIndex = ((index % photos.length) + photos.length) % photos.length;
+  renderPhotoLightbox();
+  document.getElementById('photo-lightbox-overlay').classList.add('visible');
+}
+
+function renderPhotoLightbox() {
+  document.getElementById('photo-lightbox-img').src = _lightboxPhotos[_lightboxIndex] || '';
+  const multi = _lightboxPhotos.length > 1;
+  document.getElementById('photo-lightbox-prev').style.display = multi ? 'grid' : 'none';
+  document.getElementById('photo-lightbox-next').style.display = multi ? 'grid' : 'none';
+}
+
+function stepPhotoLightbox(delta, event) {
+  if (event) event.stopPropagation();
+  if (!_lightboxPhotos.length) return;
+  _lightboxIndex = (_lightboxIndex + delta + _lightboxPhotos.length) % _lightboxPhotos.length;
+  renderPhotoLightbox();
+}
+
+function closePhotoLightbox() {
+  document.getElementById('photo-lightbox-overlay').classList.remove('visible');
+}
+
+/* ══════════════════════ 音声入力 ══════════════════════
+ * ネイティブアプリ(Capacitor)ではWeb Speech APIが使えない(SafariのWKWebView共通の
+ * 制限)ため@capacitor-community/speech-recognition(ios-app/package.jsonで導入済み)を
+ * 使う。Cameraプラグインと同じく、バンドラーを使わない構成のためグローバルの
+ * Capacitor.Pluginsから取得する。Web版(Capacitor非搭載)は従来通りWeb Speech APIを使う。 */
 let _voiceRecognition = null;
 let _voiceListening = false;
 
 function toggleVoiceInput() {
+  const NativeSpeech = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.SpeechRecognition;
+  if (NativeSpeech) return toggleNativeVoiceInput(NativeSpeech);
+  toggleWebVoiceInput();
+}
+
+async function toggleNativeVoiceInput(NativeSpeech) {
+  const btn = document.getElementById('quick-entry-voice-btn');
+  if (_voiceListening) {
+    await NativeSpeech.stop();
+    return;
+  }
+  try {
+    const { available } = await NativeSpeech.available();
+    if (!available) { showToast('この端末は音声入力に対応していません'); return; }
+    const perm = await NativeSpeech.requestPermissions();
+    if (perm.speechRecognition !== 'granted') {
+      showToast('音声入力にはマイク・音声認識の権限が必要です');
+      return;
+    }
+    _voiceListening = true;
+    btn.classList.add('recording');
+    const result = await NativeSpeech.start({ language: 'ja-JP', partialResults: false, popup: false });
+    const transcript = (result && result.matches && result.matches[0]) ? result.matches[0].trim() : '';
+    if (transcript) {
+      const input = document.getElementById('quick-entry-text');
+      input.value = input.value ? `${input.value} ${transcript}` : transcript;
+      autoGrowTextarea(input);
+    }
+  } catch (err) {
+    showToast('音声入力を認識できませんでした');
+  } finally {
+    _voiceListening = false;
+    btn.classList.remove('recording');
+  }
+}
+
+function toggleWebVoiceInput() {
   const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognitionCtor) {
     showToast('この端末・ブラウザは音声入力に対応していません');
@@ -791,6 +905,7 @@ function toggleVoiceInput() {
     if (!transcript) return;
     const input = document.getElementById('quick-entry-text');
     input.value = input.value ? `${input.value} ${transcript}` : transcript;
+    autoGrowTextarea(input);
   };
   recognition.onerror = () => {
     showToast('音声入力を認識できませんでした');
@@ -817,9 +932,35 @@ async function pickPhoto(target) {
     // 診断トースト(「タップしても起動しない」report, 2026-11-24)。Web版では常にこの
     // 分岐を通る(正常)ため_isCapacitorAppの時だけ表示する。
     if (_isCapacitorApp) showToast('カメラ機能を初期化できませんでした');
-    document.getElementById('photo-input').click();
+    document.getElementById(target === 'days' ? 'photo-input-multi' : 'photo-input').click();
     return;
   }
+
+  // 日々のひとことの写真は複数選択(最大MAX_QUICK_ENTRY_PHOTOS枚)に対応するため、
+  // 単発選択のgetPhotoではなくpickImages(フォトライブラリの複数選択)を使う。
+  // pickImagesはカメラ撮影のプロンプトを持たない(ライブラリ専用)ため、豆本体の
+  // 写真(target==='add')は従来通りgetPhoto({source:'PROMPT'})のままにする。
+  if (target === 'days') {
+    const remaining = MAX_QUICK_ENTRY_PHOTOS - _daysQuickPhotos.length;
+    if (remaining <= 0) { showToast(`写真は${MAX_QUICK_ENTRY_PHOTOS}枚まで添付できます`); return; }
+    try {
+      const { photos } = await Camera.pickImages({ quality: 90, limit: remaining });
+      if (!photos || !photos.length) return;
+      const dataUrls = [];
+      for (const p of photos) {
+        const blob = await (await fetch(p.webPath)).blob();
+        const dataUrl = await blobToDataUrl(blob);
+        dataUrls.push(await resizeDataUrl(dataUrl));
+      }
+      addQuickEntryPhotos(dataUrls);
+    } catch (err) {
+      if (err && err.message && !/cancel/i.test(err.message)) {
+        showToast('写真を選択できませんでした: ' + err.message);
+      }
+    }
+    return;
+  }
+
   try {
     const photo = await Camera.getPhoto({
       source: 'PROMPT',
@@ -850,6 +991,20 @@ document.getElementById('photo-input').addEventListener('change', async (e) => {
     return;
   }
   applyPickedPhoto(_photoPickTarget, dataUrl);
+});
+
+// Web版(Capacitor非搭載)でのdays向け複数選択フォールバック。<input multiple>で
+// 複数ファイルを受け取り、上限はaddQuickEntryPhotosに任せる。
+document.getElementById('photo-input-multi').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  if (!files.length) return;
+  try {
+    const dataUrls = await Promise.all(files.map((f) => resizeImageFile(f)));
+    addQuickEntryPhotos(dataUrls);
+  } catch (_) {
+    showToast('写真の読み込みに失敗しました');
+  }
 });
 
 /* ══════════════════════ 豆一覧 ══════════════════════ */
@@ -1258,20 +1413,21 @@ function updateQuickEntryBeanLabel() {
   thumb.innerHTML = bean && bean.photo ? '' : beanIconSvg(24);
 }
 
-let _entryPhotoIndex = {};
-function advanceEntryPhoto(entryId, total, event) {
+// 写真フレームのタップはライトボックス(大きく表示)を開く。長押しで「ひとこと操作」
+// シートが開いた直後にも合成クリックが発火するため、その場合はスキップする。
+function openPhotoLightboxForEntry(entryId, index, event) {
   event.stopPropagation();
   const card = event.currentTarget.closest('.entry-card');
   if (card && card.dataset.longpressFired) { delete card.dataset.longpressFired; return; }
-  _entryPhotoIndex[entryId] = ((_entryPhotoIndex[entryId] || 0) + 1) % total;
-  renderDaysList();
+  const entry = entriesCache.find((e) => e.id === entryId);
+  if (!entry) return;
+  openPhotoLightbox(entryPhotos(entry), index, event);
 }
 
 function entryCardHtml(entry) {
   const bean = beansCache.find((b) => b.id === entry.beanId);
   const d = new Date(entry.createdAt);
   const photos = entryPhotos(entry);
-  const activeIdx = photos.length ? (_entryPhotoIndex[entry.id] || 0) % photos.length : 0;
   return `
     <button class="entry-card" data-entry-id="${entry.id}">
       <div class="entry-card-body">
@@ -1282,8 +1438,8 @@ function entryCardHtml(entry) {
       </div>
       ${photos.length ? `
         <div class="entry-photo-carousel">
-          <div class="entry-photo-frame" style="background-image:url(${photos[activeIdx]})" onclick="advanceEntryPhoto('${entry.id}', ${photos.length}, event)"></div>
-          ${photos.length > 1 ? `<div class="entry-photo-dots">${photos.map((_, i) => `<span class="entry-photo-dot${i === activeIdx ? ' active' : ''}"></span>`).join('')}</div>` : ''}
+          <div class="entry-photo-frame" style="background-image:url(${photos[0]})" onclick="openPhotoLightboxForEntry('${entry.id}', 0, event)"></div>
+          ${photos.length > 1 ? `<div class="entry-photo-dots">${photos.map((_, i) => `<span class="entry-photo-dot${i === 0 ? ' active' : ''}"></span>`).join('')}</div>` : ''}
         </div>` : ''}
     </button>`;
 }

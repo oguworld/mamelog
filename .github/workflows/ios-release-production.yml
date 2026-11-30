@@ -93,6 +93,17 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string '撮影した豆の写真をフォトライブラリに保存するために使用します。'" ios/App/App/Info.plist || \
           /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryAddUsageDescription '撮影した豆の写真をフォトライブラリに保存するために使用します。'" ios/App/App/Info.plist
 
+      # @capacitor-community/speech-recognition(ひとことの音声入力)用。両方とも未設定だと
+      # 実機でシステムの許可ダイアログ自体が出ず、マイクをタップしても認識が始まらない
+      # (カメラ権限と同じ既知のパターン)。
+      - name: Set microphone/speech recognition usage description in Info.plist
+        run: |
+          cd ios-app
+          /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'ひとことの音声入力のためにマイクを使用します。'" ios/App/App/Info.plist || \
+          /usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription 'ひとことの音声入力のためにマイクを使用します。'" ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSSpeechRecognitionUsageDescription string 'ひとことの音声入力を文字に変換するために使用します。'" ios/App/App/Info.plist || \
+          /usr/libexec/PlistBuddy -c "Set :NSSpeechRecognitionUsageDescription 'ひとことの音声入力を文字に変換するために使用します。'" ios/App/App/Info.plist
+
       - name: Select Xcode 26
         run: |
           XCODE=$(ls /Applications/ | grep -E '^Xcode_26' | sort -r | head -1)

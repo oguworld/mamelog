@@ -86,6 +86,16 @@ const beanInsightLimiter = rateLimit({
   message: { error: 'Too many requests. Please wait a moment and try again.' },
 });
 
+// /api/feedbackはLINE Push送信を伴うため、連打によるLINE通知の乱打を防ぐ目的で制限する
+// (sg-weekend-appの/api/feedbackと同じ考え方)。
+const feedbackLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1分
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please wait a moment and try again.' },
+});
+
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // SPEC §4: 画像サイズ上限 約8MB
 const MAX_RECOMMEND_ENTRIES = 50; // /api/recommend に送るエントリ件数の上限
 const MAX_BEAN_INSIGHT_ENTRIES = 50; // /api/bean-insight に送るエントリ件数の上限
@@ -357,6 +367,56 @@ app.post('/api/bean-insight', beanInsightLimiter, async (req, res) => {
 app.get('/api/version', (req, res) => {
   const { version } = require('./package.json');
   res.json({ version });
+});
+
+// POST /api/feedback — フィードバック受信 → LINE Push送信(sg-weekend-appと同じ宛先・方式)。
+// 個人データはサーバーに保存しない方針のため、フィードバック本文もDBには残さずそのままLINEへ中継するのみ。
+app.post('/api/feedback', feedbackLimiter, async (req, res) => {
+  const { message } = req.body || {};
+  if (!message || !message.trim()) {
+    return res.status(400).json({ error: 'message is required' });
+  }
+
+  const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
+  const userId = process.env.LINE_USER_ID;
+  if (!token || !userId) {
+    console.error('LINE credentials not set');
+    return res.status(500).json({ error: 'LINE not configured' });
+  }
+
+  const now = new Date().toLocaleString('ja-JP', {
+    timeZone: 'Asia/Singapore',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit',
+  });
+
+  const lineMessage = `📨 Bean Diaryにフィードバックが届きました\n\n${message.trim()}\n\n🕐 ${now} (SGT)`;
+
+  try {
+    const response = await fetch('https://api.line.me/v2/bot/message/push', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        to: userId,
+        messages: [{ type: 'text', text: lineMessage }],
+      }),
+    });
+
+    if (!response.ok) {
+      const err = await response.text();
+      console.error('LINE push error:', err);
+      return res.status(500).json({ error: 'LINE push failed' });
+    }
+
+    console.log(`📨 フィードバック送信完了 (${now})`);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('LINE push exception:', e.message);
+    res.status(500).json({ error: e.message });
+  }
 });
 
 app.listen(PORT, () => {

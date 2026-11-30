@@ -1,6 +1,6 @@
 {
   "name": "beandiary-ios",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Bean Diary iOS App (Capacitor)",
   "private": true,
   "scripts": {
@@ -14,12 +14,13 @@
     "@capacitor/status-bar": "^6.0.0",
     "@capacitor/keyboard": "^6.0.0",
     "@capacitor/browser": "^6.0.0",
-    "@capacitor/camera": "^6.0.0"
+    "@capacitor/camera": "^6.0.0",
+    "@capacitor-community/speech-recognition": "^6.0.0"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^6.0.0",
     "@capacitor/ios": "^6.0.0"
   },
-  "releaseNotes": "ひとこと編集で記録する豆を変更できるように対応、ひとことの入力欄を広げて複数行を入力しやすく改善。"
+  "releaseNotes": "音声入力の不具合を修正、設定画面にフィードバック送信を追加、日々の写真を最大3枚まとめて選べるように改善、写真をタップして拡大表示できるように対応。"
 }
