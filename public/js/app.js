@@ -844,14 +844,16 @@ function closePhotoLightbox() {
 let _voiceRecognition = null;
 let _voiceListening = false;
 
-function toggleVoiceInput() {
+// ☕豆へのひとこと・📝日常のひとことそれぞれに個別のマイクボタンがあるため(設計書2)、
+// どちらのtextarea/ボタンを対象にするかを引数で受け取る。
+function toggleVoiceInput(targetInputId, targetBtnId) {
   const NativeSpeech = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.SpeechRecognition;
-  if (NativeSpeech) return toggleNativeVoiceInput(NativeSpeech);
-  toggleWebVoiceInput();
+  if (NativeSpeech) return toggleNativeVoiceInput(NativeSpeech, targetInputId, targetBtnId);
+  toggleWebVoiceInput(targetInputId, targetBtnId);
 }
 
-async function toggleNativeVoiceInput(NativeSpeech) {
-  const btn = document.getElementById('quick-entry-voice-btn');
+async function toggleNativeVoiceInput(NativeSpeech, targetInputId, targetBtnId) {
+  const btn = document.getElementById(targetBtnId);
   if (_voiceListening) {
     await NativeSpeech.stop();
     return;
@@ -869,7 +871,7 @@ async function toggleNativeVoiceInput(NativeSpeech) {
     const result = await NativeSpeech.start({ language: 'ja-JP', partialResults: false, popup: false });
     const transcript = (result && result.matches && result.matches[0]) ? result.matches[0].trim() : '';
     if (transcript) {
-      const input = document.getElementById('quick-entry-text');
+      const input = document.getElementById(targetInputId);
       input.value = input.value ? `${input.value} ${transcript}` : transcript;
       autoGrowTextarea(input);
     }
@@ -881,7 +883,7 @@ async function toggleNativeVoiceInput(NativeSpeech) {
   }
 }
 
-function toggleWebVoiceInput() {
+function toggleWebVoiceInput(targetInputId, targetBtnId) {
   const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognitionCtor) {
     showToast('この端末・ブラウザは音声入力に対応していません');
@@ -891,7 +893,7 @@ function toggleWebVoiceInput() {
     _voiceRecognition && _voiceRecognition.stop();
     return;
   }
-  const btn = document.getElementById('quick-entry-voice-btn');
+  const btn = document.getElementById(targetBtnId);
   const recognition = new SpeechRecognitionCtor();
   recognition.lang = 'ja-JP';
   recognition.interimResults = false;
@@ -903,7 +905,7 @@ function toggleWebVoiceInput() {
   recognition.onresult = (e) => {
     const transcript = e.results[0][0].transcript.trim();
     if (!transcript) return;
-    const input = document.getElementById('quick-entry-text');
+    const input = document.getElementById(targetInputId);
     input.value = input.value ? `${input.value} ${transcript}` : transcript;
     autoGrowTextarea(input);
   };
@@ -1101,7 +1103,9 @@ async function runBeanInsight(beanId, event) {
   if (_beanInsightLoading.has(beanId)) return;
   const bean = beansCache.find((b) => b.id === beanId);
   if (!bean) return;
-  const beanEntries = entriesCache.filter((e) => e.beanId === beanId);
+  // 日常の出来事(kind==='daily')は豆の味と無関係なテキストのため、AI豆インサイトには
+  // 送らない(豆へのひとこと=taste のみが対象、設計書2)。
+  const beanEntries = entriesCache.filter((e) => e.beanId === beanId && (e.kind || 'taste') === 'taste');
   if (beanEntries.length < MIN_BEAN_INSIGHT_ENTRIES) return;
   _beanInsightLoading.add(beanId);
   renderBeansList();
@@ -1136,6 +1140,7 @@ function beanCardHtml(bean) {
   if (bean.purchaseDate) factRows.push(['購入日', bean.purchaseDate.slice(5).replace('-', '/')]);
   if (bean.brew) factRows.push(['淹れ方', bean.brew]);
   const beanEntries = entriesCache.filter((e) => e.beanId === bean.id);
+  const tasteEntries = beanEntries.filter((e) => (e.kind || 'taste') === 'taste');
   const latestEntry = beanEntries.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const avgRating = computeBeanRating(bean.id);
 
@@ -1167,7 +1172,7 @@ function beanCardHtml(bean) {
           ${factRows.length ? `<div class="taste-fact-list">${factRows.map(([k, v]) => `<div class="fact-row"><span class="fact-k">${k}</span><span class="fact-v">${escapeHtml(v)}</span></div>`).join('')}</div>` : ''}
           ${tasteRadar ? `<div class="taste-radar-wrap">${tasteRadar}</div>` : ''}
         </div>` : ''}
-        ${beanInsightBoxHtml(bean, beanEntries)}
+        ${beanInsightBoxHtml(bean, tasteEntries)}
         <button class="quick-entry-from-bean-btn" onclick="openQuickEntryForBean('${bean.id}', event)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           この豆にひとことを追加
@@ -1362,13 +1367,14 @@ function beanTimelineHtml(beanId) {
   const rows = visibleEntries.map((entry, i) => {
     const d = new Date(entry.createdAt);
     const timeLabel = `${formatDayLabel(d)} ${formatTime(d)}`;
+    const kindIcon = (entry.kind || 'taste') === 'daily' ? '📝' : '☕';
     const photos = entryPhotos(entry);
     return `
       <div class="timeline-row" data-entry-id="${entry.id}">
         <div class="timeline-dot${i === 0 ? ' latest' : ''}"></div>
         <div class="timeline-body">
           <div class="timeline-text">
-            <div class="timeline-time">${timeLabel}</div>
+            <div class="timeline-time">${kindIcon} ${timeLabel}</div>
             ${entry.rating ? `<div class="timeline-rating">${starsHtml(entry.rating, 12)}</div>` : ''}
             <div class="timeline-entry-text">${escapeHtml(entry.text || '')}</div>
             ${entry.brew ? `<div class="timeline-brew">${escapeHtml(entry.brew)}</div>` : ''}
@@ -1424,14 +1430,36 @@ function openPhotoLightboxForEntry(entryId, index, event) {
   openPhotoLightbox(entryPhotos(entry), index, event);
 }
 
+// ひとことの種別(☕豆の記録/📝日々の出来事、設計書2)。未設定の既存entriesは'taste'扱い。
+let _daysKindFilter = 'all';
+function entryMatchesKindFilter(entry) {
+  if (_daysKindFilter === 'all') return true;
+  return (entry.kind || 'taste') === _daysKindFilter;
+}
+function renderDaysKindFilterChips() {
+  const row = document.getElementById('days-kind-filter-row');
+  const options = [['all', 'すべて'], ['taste', '☕ 豆の記録'], ['daily', '📝 日々の出来事']];
+  row.innerHTML = options.map(([value, label]) =>
+    `<button class="chip${_daysKindFilter === value ? ' active' : ''}" data-kind="${value}">${label}</button>`
+  ).join('');
+  row.querySelectorAll('.chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      _daysKindFilter = btn.dataset.kind;
+      renderDaysKindFilterChips();
+      renderDaysList();
+    });
+  });
+}
+
 function entryCardHtml(entry) {
   const bean = beansCache.find((b) => b.id === entry.beanId);
   const d = new Date(entry.createdAt);
   const photos = entryPhotos(entry);
+  const kindIcon = (entry.kind || 'taste') === 'daily' ? '📝' : '☕';
   return `
     <button class="entry-card" data-entry-id="${entry.id}">
       <div class="entry-card-body">
-        <div class="entry-card-meta">${beanIconSvg(12)}${escapeHtml(bean ? bean.name : '削除済みの豆')} ・ ${formatTime(d)}</div>
+        <div class="entry-card-meta">${kindIcon} ${beanIconSvg(12)}${escapeHtml(bean ? bean.name : '削除済みの豆')} ・ ${formatTime(d)}</div>
         ${entry.rating ? `<div class="entry-card-rating">${starsHtml(entry.rating, 12)}</div>` : ''}
         <div class="entry-card-text">${escapeHtml(entry.text || '')}</div>
         ${entry.brew ? `<div class="entry-card-brew">${escapeHtml(entry.brew)}</div>` : ''}
@@ -1472,6 +1500,7 @@ function daysCalendarHtml() {
 
   const dateKeys = new Set();
   entriesCache.forEach((e) => {
+    if (!entryMatchesKindFilter(e)) return;
     const d = new Date(e.createdAt);
     dateKeys.add(_dateKey(d.getFullYear(), d.getMonth(), d.getDate()));
   });
@@ -1517,6 +1546,7 @@ function daysDetailHtml() {
   for (let y = year; y >= earliestYear; y--) {
     const yearEntries = entriesCache
       .filter((e) => {
+        if (!entryMatchesKindFilter(e)) return false;
         const d = new Date(e.createdAt);
         return d.getFullYear() === y && d.getMonth() === month && d.getDate() === day;
       })
@@ -1598,8 +1628,11 @@ function openQuickEntryForBean(beanId, event) {
 
 function openQuickEntrySheetFromFab() {
   const textInput = document.getElementById('quick-entry-text');
+  const dailyInput = document.getElementById('quick-entry-daily-text');
   textInput.value = '';
   textInput.style.height = 'auto';
+  dailyInput.value = '';
+  dailyInput.style.height = 'auto';
   document.getElementById('quick-entry-brew').value = '';
   _daysQuickPhotos = [];
   _quickEntryRating = 0;
@@ -1615,26 +1648,63 @@ function closeQuickEntrySheet() {
   document.getElementById('quick-entry-fab-layer').style.display = onMainTab ? 'block' : 'none';
 }
 
-/* ══════════════════════ ひとこと(Entry)の追加・編集・削除 ══════════════════════ */
+// バックドロップタップ時、入力中(フォーカス中の<input>/<textarea>がある)ならキーボードを
+// 閉じるだけに留め、シートは閉じない(誤爆クローズ対策、設計書2)。フォーカスが無ければ
+// 従来通りシートを閉じる。
+function dismissKeyboardOrCloseSheet(event, closeFn) {
+  if (event.target !== event.currentTarget) return;
+  const active = document.activeElement;
+  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+    active.blur();
+    return;
+  }
+  closeFn();
+}
+
+/* ══════════════════════ ひとこと(Entry)の追加・編集・削除 ══════════════════════
+ * 新規入力シートは☕豆へのひとこと・📝日常のひとことを常時両方表示し(設計書2)、
+ * どちらか書いた方(両方でもよい)だけをそれぞれ別のentry(kind違い)として保存する。 */
 async function submitQuickEntry() {
   const beanId = _daysSelectedBeanId;
-  const textInput = document.getElementById('quick-entry-text');
-  const text = textInput.value.trim();
+  if (!beanId) { showToast('先に豆を登録・選択してください'); return; }
+
+  const tasteTextInput = document.getElementById('quick-entry-text');
+  const dailyTextInput = document.getElementById('quick-entry-daily-text');
+  const tasteText = tasteTextInput.value.trim();
+  const dailyText = dailyTextInput.value.trim();
   const photos = _daysQuickPhotos;
   const brew = document.getElementById('quick-entry-brew').value.trim();
+  const rating = _quickEntryRating || 0;
 
-  if (!beanId) { showToast('先に豆を登録・選択してください'); return; }
-  if (!text && !photos.length) { showToast('ひとこと、または写真を入れてください'); return; }
+  const hasDaily = Boolean(dailyText);
+  const hasTaste = Boolean(tasteText || rating || brew) || (!hasDaily && photos.length > 0);
 
-  const entry = { id: uuid(), beanId, text, photos: [...photos], rating: _quickEntryRating || 0, brew, createdAt: new Date().toISOString() };
-  await dbPut('entries', entry);
-  entriesCache.push(entry);
+  if (!hasTaste && !hasDaily) {
+    showToast('ひとこと、または写真を入れてください');
+    return;
+  }
 
-  textInput.value = '';
-  textInput.style.height = 'auto';
+  const now = new Date().toISOString();
+  const newEntries = [];
+  // 写真は☕側(作られる場合)にのみ添付し、同じ写真データが2件に二重保存されるのを避ける
+  if (hasTaste) {
+    newEntries.push({ id: uuid(), beanId, kind: 'taste', text: tasteText, photos: [...photos], rating, brew, createdAt: now });
+  }
+  if (hasDaily) {
+    newEntries.push({ id: uuid(), beanId, kind: 'daily', text: dailyText, photos: hasTaste ? [] : [...photos], rating: 0, brew: '', createdAt: now });
+  }
+
+  for (const entry of newEntries) {
+    await dbPut('entries', entry);
+    entriesCache.push(entry);
+  }
+
+  tasteTextInput.value = ''; tasteTextInput.style.height = 'auto';
+  dailyTextInput.value = ''; dailyTextInput.style.height = 'auto';
   document.getElementById('quick-entry-brew').value = '';
   _daysQuickPhotos = [];
   _quickEntryRating = 0;
+  renderQuickEntryRating();
   renderQuickEntryPhotos();
   settings.lastUsedBeanId = beanId;
   saveSettings();
@@ -1662,6 +1732,7 @@ function startEditEntry() {
   const entry = entriesCache.find((e) => e.id === entryId);
   if (!entry) return;
 
+  const kind = entry.kind || 'taste';
   const overlay = document.getElementById('entry-edit-overlay');
   const input = document.getElementById('entry-edit-text');
   const brewInput = document.getElementById('entry-edit-brew');
@@ -1669,6 +1740,15 @@ function startEditEntry() {
   const cancelBtn = document.getElementById('entry-edit-cancel-btn');
   const beanThumb = document.getElementById('entry-edit-bean-thumb');
   const beanLabel = document.getElementById('entry-edit-bean-label');
+  const titleEl = document.getElementById('entry-edit-title');
+  const tasteFields = document.getElementById('entry-edit-taste-fields');
+
+  // 編集対象は既にkindが確定した1件のため、新規シートと違い該当側のフォームだけを出す(設計書2)
+  titleEl.textContent = kind === 'daily' ? '📝 日常のひとことを編集' : '☕ 豆へのひとことを編集';
+  tasteFields.style.display = kind === 'daily' ? 'none' : 'flex';
+  input.placeholder = kind === 'daily' ? '今日あったことをひとこと…' : '味や香りの気づきをひとこと…';
+  input.rows = kind === 'daily' ? 4 : 2;
+
   input.value = entry.text || '';
   brewInput.value = entry.brew || '';
   let editRating = entry.rating || 0;
@@ -1703,9 +1783,11 @@ function startEditEntry() {
     }
     if (!editBeanId) { showToast('豆を選んでください'); return; }
     entry.text = newText;
-    entry.rating = editRating || 0;
-    entry.brew = brewInput.value.trim();
     entry.beanId = editBeanId;
+    if (kind !== 'daily') {
+      entry.rating = editRating || 0;
+      entry.brew = brewInput.value.trim();
+    }
     await dbPut('entries', entry);
     cleanup();
     renderBeansList();
@@ -2040,6 +2122,7 @@ async function init() {
   [beansCache, entriesCache] = await Promise.all([dbGetAll('beans'), dbGetAll('entries')]);
   await ensureBeanOrder();
   renderRoastFilterChips();
+  renderDaysKindFilterChips();
   switchNav(settings.startupScreen === 'days' ? 'days' : 'beans');
   const readjustCurrentScreen = () => {
     const current = ALL_SCREENS.find((s) => document.getElementById('screen-' + s).classList.contains('visible'));

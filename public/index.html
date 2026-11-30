@@ -52,6 +52,7 @@
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
     </div>
+    <div class="chip-row" id="days-kind-filter-row"></div>
     <div class="screen-scroll-content">
       <div id="days-list"></div>
       <div class="empty-state" id="days-empty" style="display:none">
@@ -307,9 +308,12 @@
   <input type="file" id="photo-input-multi" accept="image/*" multiple hidden>
   <input type="file" id="restore-input" accept="application/json" hidden onchange="if(!_touchGuard()) importBackup(event)">
 
-  <!-- 「今日の一言」入力シート(FABから開く。日々タブ/豆の詳細で共用) -->
-  <div class="overlay" id="quick-entry-overlay" onclick="if(event.target===this) closeQuickEntrySheet()">
+  <!-- 「今日の一言」入力シート(FABから開く。日々タブ/豆の詳細で共用)
+       ☕豆へのひとこと・📝日常のひとことの2欄を常時表示する(トグル/タブでの切り替えは無し、
+       どちらか書いた方・両方書けばそれぞれが別の記録として保存される、設計書2) -->
+  <div class="overlay" id="quick-entry-overlay" onclick="dismissKeyboardOrCloseSheet(event, closeQuickEntrySheet)">
     <div class="confirm-dialog wide">
+      <button class="close-btn sheet-close-btn" aria-label="閉じる" onclick="closeQuickEntrySheet()">✕</button>
       <div class="quick-entry-body">
         <button class="bean-bar-select" id="quick-entry-bean-select" onclick="if(!_touchGuard()) openBeanPicker('days')">
           <div class="bean-bar-thumb" id="quick-entry-bean-thumb"></div>
@@ -320,13 +324,30 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7A6455" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
         </button>
         <div class="photo-row-multi" id="quick-entry-photos"></div>
-        <div class="rating-input" id="quick-entry-rating"></div>
-        <input type="text" id="quick-entry-brew" class="entry-brew-input" placeholder="淹れ方(任意) 例: ハンドドリップ 92℃">
-        <textarea id="quick-entry-text" class="quick-entry-textfield" rows="5" placeholder="気づいたことをひとこと…" oninput="autoGrowTextarea(this)"></textarea>
+
+        <div class="entry-kind-block taste">
+          <div class="entry-kind-head">
+            <span class="entry-kind-label">☕ 豆へのひとこと</span>
+            <button class="round-btn ghost" id="quick-entry-voice-btn" aria-label="音声入力(豆へのひとこと)" onclick="if(!_touchGuard()) toggleVoiceInput('quick-entry-text', 'quick-entry-voice-btn')">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            </button>
+          </div>
+          <div class="rating-input" id="quick-entry-rating"></div>
+          <input type="text" id="quick-entry-brew" class="entry-brew-input" placeholder="淹れ方(任意) 例: ハンドドリップ 92℃">
+          <textarea id="quick-entry-text" class="quick-entry-textfield" rows="2" placeholder="味や香りの気づきをひとこと…" oninput="autoGrowTextarea(this)"></textarea>
+        </div>
+
+        <div class="entry-kind-block daily">
+          <div class="entry-kind-head">
+            <span class="entry-kind-label">📝 日常のひとこと</span>
+            <button class="round-btn ghost" id="quick-entry-daily-voice-btn" aria-label="音声入力(日常のひとこと)" onclick="if(!_touchGuard()) toggleVoiceInput('quick-entry-daily-text', 'quick-entry-daily-voice-btn')">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            </button>
+          </div>
+          <textarea id="quick-entry-daily-text" class="quick-entry-textfield" rows="4" placeholder="今日あったことをひとこと…(任意)" oninput="autoGrowTextarea(this)"></textarea>
+        </div>
+
         <div class="quick-entry-actions">
-          <button class="round-btn ghost" id="quick-entry-voice-btn" aria-label="音声入力" onclick="if(!_touchGuard()) toggleVoiceInput()">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-          </button>
           <button class="round-btn primary" aria-label="記録する" onclick="if(!_touchGuard()) submitQuickEntry()">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
           </button>
@@ -378,7 +399,7 @@
   <!-- ひとこと編集 -->
   <div class="overlay" id="entry-edit-overlay">
     <div class="confirm-dialog wide">
-      <div class="message" style="font-weight:700">ひとことを編集</div>
+      <div class="message" style="font-weight:700" id="entry-edit-title">ひとことを編集</div>
       <button class="bean-bar-select" id="entry-edit-bean-select" onclick="if(!_touchGuard()) openBeanPicker('entry-edit')">
         <div class="bean-bar-thumb" id="entry-edit-bean-thumb"></div>
         <div class="bean-bar-text">
@@ -387,8 +408,10 @@
         </div>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7A6455" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
       </button>
-      <div class="rating-input" id="entry-edit-rating"></div>
-      <input type="text" id="entry-edit-brew" class="entry-brew-input" placeholder="淹れ方(任意)">
+      <div id="entry-edit-taste-fields" style="display:flex;flex-direction:column;gap:14px">
+        <div class="rating-input" id="entry-edit-rating"></div>
+        <input type="text" id="entry-edit-brew" class="entry-brew-input" placeholder="淹れ方(任意)">
+      </div>
       <textarea id="entry-edit-text" class="quick-entry-textfield" rows="5" oninput="autoGrowTextarea(this)"></textarea>
       <div class="actions">
         <button class="cancel" id="entry-edit-cancel-btn">キャンセル</button>

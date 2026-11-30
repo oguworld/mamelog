@@ -312,6 +312,17 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 @keyframes voice-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
 .quick-entry-body { display: flex; flex-direction: column; gap: 10px; }
+#quick-entry-overlay .confirm-dialog { position: relative; }
+.sheet-close-btn { position: absolute; top: 12px; right: 12px; z-index: 1; }
+/* ☕豆へのひとこと・📝日常のひとことの2ブロック(設計書2、トグルではなく常時両方表示) */
+.entry-kind-block { display: flex; flex-direction: column; gap: 8px; border-radius: 16px; padding: 12px; }
+.entry-kind-block.taste { background: var(--caramel-pale); }
+.entry-kind-block.daily { background: var(--cream); }
+.entry-kind-head { display: flex; align-items: center; justify-content: space-between; }
+.entry-kind-label { font-size: 13px; font-weight: 700; }
+.entry-kind-block.taste .entry-kind-label { color: var(--caramel); }
+.entry-kind-block.daily .entry-kind-label { color: var(--text-muted); }
+.entry-kind-block .quick-entry-textfield { background: var(--warm-white); }
 .quick-entry-textfield {
   width: 100%; background: var(--cream); border-radius: var(--radius-btn); border: 0;
   padding: 14px 16px; min-height: 52px; max-height: 240px; font-size: 16px; color: var(--espresso);
