@@ -1542,6 +1542,67 @@ function entryCardHtml(entry) {
     </button>`;
 }
 
+// ☕豆へのひとこと・📝日常のひとことを1画面で両方書いて同時送信した場合、データ上は
+//別entry(kind違い)のまま、日々タブの表示だけ1枚のカードにまとめる(設計書2追記、
+// 2026-12-01)。同じ豆・同じcreatedAt(submitQuickEntryが1回のnowを共用するため完全一致する)
+// かつkindが違う2件をペアとみなす。
+function groupEntriesForDisplay(entries) {
+  const used = new Set();
+  const items = [];
+  for (const entry of entries) {
+    if (used.has(entry.id)) continue;
+    const partner = entries.find((e) =>
+      e.id !== entry.id && !used.has(e.id) &&
+      e.beanId === entry.beanId && e.createdAt === entry.createdAt &&
+      (e.kind || 'taste') !== (entry.kind || 'taste')
+    );
+    if (partner) {
+      used.add(entry.id); used.add(partner.id);
+      const taste = (entry.kind || 'taste') === 'taste' ? entry : partner;
+      const daily = taste === entry ? partner : entry;
+      items.push({ type: 'merged', taste, daily });
+    } else {
+      used.add(entry.id);
+      items.push({ type: 'single', entry });
+    }
+  }
+  return items;
+}
+
+function mergedEntryCardHtml(taste, daily) {
+  const bean = beansCache.find((b) => b.id === taste.beanId);
+  const d = new Date(taste.createdAt);
+  const photos = entryPhotos(daily);
+  return `
+    <button class="entry-card" data-entry-id="${taste.id}">
+      <div class="entry-card-body">
+        <div class="entry-card-meta">${beanIconSvg(12)}${escapeHtml(bean ? bean.name : '削除済みの豆')} ・ ${formatTime(d)}</div>
+        <div class="entry-kind-merge-row">
+          <span class="entry-kind-merge-icon">☕</span>
+          <div class="entry-kind-merge-body">
+            ${taste.rating ? `<div class="entry-card-rating">${starsHtml(taste.rating, 12)}</div>` : ''}
+            <div class="entry-card-text">${escapeHtml(taste.text || '')}</div>
+            ${taste.brew ? `<div class="entry-card-brew">${escapeHtml(taste.brew)}</div>` : ''}
+          </div>
+        </div>
+        <div class="entry-kind-merge-divider"></div>
+        <div class="entry-kind-merge-row">
+          <span class="entry-kind-merge-icon">📝</span>
+          <div class="entry-card-text">${escapeHtml(daily.text || '')}</div>
+        </div>
+      </div>
+      ${photos.length ? `
+        <div class="entry-photo-carousel">
+          <div class="entry-photo-frame" style="background-image:url(${photos[0]})" onclick="openPhotoLightboxForEntry('${daily.id}', 0, event)"></div>
+          ${photos.length > 1 ? `<div class="entry-photo-dots">${photos.map((_, i) => `<span class="entry-photo-dot${i === 0 ? ' active' : ''}"></span>`).join('')}</div>` : ''}
+        </div>` : ''}
+    </button>`;
+}
+
+function entryDisplayItemHtml(item) {
+  return item.type === 'merged' ? mergedEntryCardHtml(item.taste, item.daily) : entryCardHtml(item.entry);
+}
+
 function _dateKey(y, m, d) { return `${y}-${m}-${d}`; }
 function isRealToday(y, m, d) {
   const t = new Date();
@@ -1626,7 +1687,7 @@ function daysDetailHtml() {
     rows.push(`
       <div class="year-row">
         <div class="year-tag${yearEntries.length ? '' : ' muted-tag'}"><span class="dot"></span>${yearLabel}</div>
-        ${yearEntries.length ? `<div class="day-group">${yearEntries.map(entryCardHtml).join('')}</div>` : '<div class="empty-year">この日の記録はありません</div>'}
+        ${yearEntries.length ? `<div class="day-group">${groupEntriesForDisplay(yearEntries).map(entryDisplayItemHtml).join('')}</div>` : '<div class="empty-year">この日の記録はありません</div>'}
       </div>`);
   }
 

@@ -359,6 +359,11 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 }
 .entry-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .entry-card-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+/* ☕+📝を同時送信したペアを1枚のカードにまとめる表示(設計書2追記、2026-12-01、パターンA) */
+.entry-kind-merge-row { display: flex; align-items: flex-start; gap: 6px; }
+.entry-kind-merge-icon { flex: none; font-size: 13px; line-height: 1.6; }
+.entry-kind-merge-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.entry-kind-merge-divider { height: 1px; background: var(--sand); margin: 2px 0; }
 .entry-card-rating { display: flex; gap: 1px; }
 .entry-card-text { font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: var(--espresso); }
 .entry-card-brew { font-size: 11.5px; color: var(--text-muted); }
