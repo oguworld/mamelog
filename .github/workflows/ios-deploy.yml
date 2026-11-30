@@ -92,14 +92,18 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSSpeechRecognitionUsageDescription string 'ひとことの音声入力を文字に変換するために使用します。'" ios/App/App/Info.plist || \
           /usr/libexec/PlistBuddy -c "Set :NSSpeechRecognitionUsageDescription 'ひとことの音声入力を文字に変換するために使用します。'" ios/App/App/Info.plist
 
-      - name: Select Xcode 26
+      # Apple通知(ITMS-90725, 2026-11-30受信): 2027年4月以降、App Store Connectへの
+      # アップロードにはiOS 27 SDK(Xcode 27以降)が必須になる。GitHub Actionsの
+      # macOSランナーにXcode 27が入り次第、手を加えずそちらを優先選択するようにしておく
+      # (入っていない間はXcode 26にフォールバック)。
+      - name: Select Xcode (27系を優先、無ければ26系にフォールバック)
         run: |
-          XCODE=$(ls /Applications/ | grep -E '^Xcode_26' | sort -r | head -1)
+          XCODE=$(ls /Applications/ | grep -E '^Xcode_(27|26)' | sort -rV | head -1)
           if [ -n "$XCODE" ]; then
             sudo xcode-select -s "/Applications/${XCODE}"
             echo "Selected: $XCODE"
           else
-            echo "Xcode 26 not found, using default: $(xcode-select -p)"
+            echo "Xcode 26/27 not found, using default: $(xcode-select -p)"
           fi
           xcodebuild -version
 
