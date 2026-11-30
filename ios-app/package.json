@@ -1,6 +1,6 @@
 {
   "name": "beandiary-ios",
-  "version": "1.0.4",
+  "version": "1.0.2",
   "description": "Bean Diary iOS App (Capacitor)",
   "private": true,
   "scripts": {
