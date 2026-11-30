@@ -1,4 +1,4 @@
-const CACHE_NAME = 'beandiary-v87';
+const CACHE_NAME = 'beandiary-v88';
 const PRECACHE_URLS = [
   '/',
   '/css/style.css',

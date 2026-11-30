@@ -1732,8 +1732,10 @@ async function submitQuickEntry() {
   const brew = document.getElementById('quick-entry-brew').value.trim();
   const rating = _quickEntryRating || 0;
 
-  const hasDaily = Boolean(dailyText);
-  const hasTaste = Boolean(tasteText || rating || brew) || (!hasDaily && photos.length > 0);
+  // 写真の添付欄は📝日常のひとこと側に移した(設計書2追記、2026-11-30)ため、
+  // 写真だけ添付して本文が空でも日常のひとことが作られる。☕側には写真を付けない。
+  const hasDaily = Boolean(dailyText || photos.length);
+  const hasTaste = Boolean(tasteText || rating || brew);
 
   if (!hasTaste && !hasDaily) {
     showToast('ひとこと、または写真を入れてください');
@@ -1742,12 +1744,11 @@ async function submitQuickEntry() {
 
   const now = new Date().toISOString();
   const newEntries = [];
-  // 写真は☕側(作られる場合)にのみ添付し、同じ写真データが2件に二重保存されるのを避ける
   if (hasTaste) {
-    newEntries.push({ id: uuid(), beanId, kind: 'taste', text: tasteText, photos: [...photos], rating, brew, createdAt: now });
+    newEntries.push({ id: uuid(), beanId, kind: 'taste', text: tasteText, photos: [], rating, brew, createdAt: now });
   }
   if (hasDaily) {
-    newEntries.push({ id: uuid(), beanId, kind: 'daily', text: dailyText, photos: hasTaste ? [] : [...photos], rating: 0, brew: '', createdAt: now });
+    newEntries.push({ id: uuid(), beanId, kind: 'daily', text: dailyText, photos: [...photos], rating: 0, brew: '', createdAt: now });
   }
 
   for (const entry of newEntries) {
