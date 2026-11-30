@@ -501,12 +501,13 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 }
 
 /* ── 今日の一言: 複数枚の写真を横並びで追加/削除 ── */
-/* MAX_QUICK_ENTRY_PHOTOS(3)枚分のスロットを常に表示する円形デザイン(2026-11-30、
-   参考UIに合わせて変更)。埋まっていないスロットは「＋写真」のまま常に見えているので、
-   何枚までまとめて追加できるかが一目で分かる */
+/* MAX_QUICK_ENTRY_PHOTOS(3)枚分のスロットを常に表示する(2026-11-30)。
+   円+破線+ラベル3連だと重かったため(実機報告)、アプリ内の他のサムネイルと
+   同じ角丸スクエア・64pxに縮小し、キャプションは行の上に1回だけ表示する */
+.photo-row-caption { font-size: 12px; color: var(--text-muted); margin-bottom: -2px; }
 .photo-row-multi { display: flex; gap: 10px; }
 .photo-thumb-multi {
-  position: relative; flex: 1; max-width: 110px; aspect-ratio: 1; border-radius: 50%;
+  position: relative; width: 64px; height: 64px; border-radius: 14px; flex: none;
   background-size: cover; background-position: center; background-color: var(--sand);
 }
 .photo-thumb-remove {
@@ -515,11 +516,9 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
   display: grid; place-items: center; box-shadow: 0 2px 6px rgba(59,36,24,0.3);
 }
 .photo-add-slot {
-  flex: 1; max-width: 110px; aspect-ratio: 1; border-radius: 50%; border: 1.5px dashed var(--caramel);
-  background: var(--cream); color: var(--caramel); cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  width: 64px; height: 64px; border-radius: 14px; flex: none; border: 0;
+  background: var(--cream); color: var(--caramel); cursor: pointer; display: grid; place-items: center;
 }
-.photo-add-slot .photo-add-label { font-size: 11px; font-weight: 700; }
 /* .confirm-dialog button の汎用paddingが漏れて正方形が崩れるのを防ぐ(既知のパターン) */
 .confirm-dialog .photo-add-slot, .confirm-dialog .photo-thumb-remove { padding: 0; }
 
