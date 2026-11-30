@@ -501,10 +501,12 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 }
 
 /* ── 今日の一言: 複数枚の写真を横並びで追加/削除 ── */
-.photo-row-multi { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; }
-.photo-row-multi::-webkit-scrollbar { display: none; }
+/* MAX_QUICK_ENTRY_PHOTOS(3)枚分のスロットを常に表示する円形デザイン(2026-11-30、
+   参考UIに合わせて変更)。埋まっていないスロットは「＋写真」のまま常に見えているので、
+   何枚までまとめて追加できるかが一目で分かる */
+.photo-row-multi { display: flex; gap: 10px; }
 .photo-thumb-multi {
-  position: relative; width: 72px; height: 72px; border-radius: 14px; flex: none;
+  position: relative; flex: 1; max-width: 110px; aspect-ratio: 1; border-radius: 50%;
   background-size: cover; background-position: center; background-color: var(--sand);
 }
 .photo-thumb-remove {
@@ -513,9 +515,11 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
   display: grid; place-items: center; box-shadow: 0 2px 6px rgba(59,36,24,0.3);
 }
 .photo-add-slot {
-  width: 72px; height: 72px; border-radius: 14px; flex: none; border: 0; padding: 0;
-  background: var(--cream); color: var(--text-muted); cursor: pointer; display: grid; place-items: center;
+  flex: 1; max-width: 110px; aspect-ratio: 1; border-radius: 50%; border: 1.5px dashed var(--caramel);
+  background: var(--cream); color: var(--caramel); cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
 }
+.photo-add-slot .photo-add-label { font-size: 11px; font-weight: 700; }
 /* .confirm-dialog button の汎用paddingが漏れて正方形が崩れるのを防ぐ(既知のパターン) */
 .confirm-dialog .photo-add-slot, .confirm-dialog .photo-thumb-remove { padding: 0; }
 

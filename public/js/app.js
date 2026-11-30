@@ -836,19 +836,29 @@ function blobToDataUrl(blob) {
   });
 }
 
+// 常にMAX_QUICK_ENTRY_PHOTOS枚分のスロットを表示し、埋まっていない分は「＋写真」のまま
+// 残す(参考UIに合わせて、何枚まで追加できるか一目で分かるようにする、2026-11-30)。
 function renderQuickEntryPhotos() {
   const wrap = document.getElementById('quick-entry-photos');
-  const addSlot = _daysQuickPhotos.length < MAX_QUICK_ENTRY_PHOTOS ? `
-    <button class="photo-add-slot" aria-label="写真を追加" onclick="if(!_touchGuard()) pickPhoto('days')">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-    </button>` : '';
-  wrap.innerHTML = _daysQuickPhotos.map((url, i) => `
-    <div class="photo-thumb-multi" style="background-image:url(${url})" onclick="openPhotoLightbox(_daysQuickPhotos, ${i}, event)">
-      <button class="photo-thumb-remove" aria-label="写真を削除" onclick="removeQuickEntryPhoto(${i}, event)">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
-      </button>
-    </div>
-  `).join('') + addSlot;
+  const slots = [];
+  for (let i = 0; i < MAX_QUICK_ENTRY_PHOTOS; i++) {
+    const url = _daysQuickPhotos[i];
+    if (url) {
+      slots.push(`
+        <div class="photo-thumb-multi" style="background-image:url(${url})" onclick="openPhotoLightbox(_daysQuickPhotos, ${i}, event)">
+          <button class="photo-thumb-remove" aria-label="写真を削除" onclick="removeQuickEntryPhoto(${i}, event)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+          </button>
+        </div>`);
+    } else {
+      slots.push(`
+        <button class="photo-add-slot" aria-label="写真を追加" onclick="if(!_touchGuard()) pickPhoto('days')">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span class="photo-add-label">写真</span>
+        </button>`);
+    }
+  }
+  wrap.innerHTML = slots.join('');
 }
 
 function removeQuickEntryPhoto(index, event) {
