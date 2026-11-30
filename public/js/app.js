@@ -18,6 +18,67 @@ const _isCapacitorApp = Boolean(
 const API_BASE = _isCapacitorApp ? 'https://coffee.willoa.net' : '';
 
 /* ══════════════════════════════════════════════
+ * キーボード表示時のフォーカス要素スクロール対応
+ * Capacitor.Keyboard設定はresize:'none'固定(ios-app/capacitor.config.jsのコメント参照、
+ * 'native'がsg-weekend-appで実機テキスト入力不可の重大回帰を起こした実績があるため)。
+ * resize:'none'はWebView自体のサイズが変わらずキーボードが上に覆いかぶさるだけなので、
+ * フォーカス中の入力欄がキーボードの下に隠れないよう自前でスクロールさせる必要がある
+ * (sg-weekend-app/public/app.jsの_scrollFocusedIntoViewOnKbと同じ方針)。
+ * Bean Diaryの画面は内部スクロールコンテナを持たず、.screenがそのままdocument/bodyの
+ * 通常スクロールに乗る構成のため、祖先のoverflow-y:autoを探すのではなく
+ * window.scrollByで直接スクロールし、.screen.visibleのpadding-bottomを一時的に
+ * 広げてスクロールの伸びしろを確保する。 */
+function _scrollFocusedIntoViewOnKb(kbHeight) {
+  setTimeout(() => {
+    const focused = document.activeElement;
+    if (!focused || (focused.tagName !== 'INPUT' && focused.tagName !== 'TEXTAREA')) return;
+    const rect = focused.getBoundingClientRect();
+    const visibleBottom = window.innerHeight - kbHeight - 80; // キーボード上に見た目の余白80pxを確保
+    const overflow = rect.bottom - visibleBottom;
+    if (overflow <= 0) return;
+    const screenEl = document.querySelector('.screen.visible');
+    if (screenEl) {
+      if (!screenEl.dataset.kbOrigPaddingBottom) {
+        screenEl.dataset.kbOrigPaddingBottom = getComputedStyle(screenEl).paddingBottom;
+      }
+      screenEl.style.paddingBottom = (kbHeight + 80) + 'px';
+    }
+    window.scrollBy({ top: overflow, behavior: 'auto' });
+  }, 80);
+}
+function _resetScrollPaddingAfterKb() {
+  document.querySelectorAll('[data-kb-orig-padding-bottom]').forEach((el) => {
+    el.style.paddingBottom = el.dataset.kbOrigPaddingBottom;
+    delete el.dataset.kbOrigPaddingBottom;
+  });
+}
+if (_isCapacitorApp) {
+  // Capacitor 6: Plugins.KeyboardではなくregisterPlugin()経由でないとaddListenerが
+  // 動かない場合があるため優先し、失敗時はフォールバックする(sg-weekend-appと同じ対応)。
+  let _capKeyboard = null;
+  try {
+    if (window.Capacitor?.registerPlugin) _capKeyboard = window.Capacitor.registerPlugin('Keyboard');
+  } catch (_) { /* フォールバックへ */ }
+  if (!_capKeyboard) _capKeyboard = window.Capacitor?.Plugins?.Keyboard;
+  if (_capKeyboard?.addListener) {
+    _capKeyboard.addListener('keyboardWillShow', (info) => _scrollFocusedIntoViewOnKb(info.keyboardHeight));
+    _capKeyboard.addListener('keyboardWillHide', _resetScrollPaddingAfterKb);
+  } else {
+    // フォールバック: Keyboardプラグイン未検出時はfocusin/focusoutで近似
+    document.addEventListener('focusin', (e) => {
+      if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') return;
+      setTimeout(() => {
+        const kbHeight = window.innerHeight - (window.visualViewport ? window.visualViewport.height : window.innerHeight);
+        if (kbHeight > 50) _scrollFocusedIntoViewOnKb(kbHeight);
+      }, 350);
+    }, true);
+    document.addEventListener('focusout', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') setTimeout(_resetScrollPaddingAfterKb, 100);
+    }, true);
+  }
+}
+
+/* ══════════════════════════════════════════════
  * ネイティブアプリ内の外部サイトリンク
  * ネイティブアプリのWebViewを外部サイトへそのまま遷移させると、ブラウザの
  * タブ・戻るボタンに相当するUIが一切ないため元のアプリに戻れなくなる
