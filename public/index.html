@@ -161,13 +161,12 @@
        ☕豆へのひとこと・📝日常のひとことの2欄を常時表示する(トグル/タブでの切り替えは無し、
        どちらか書いた方・両方書けばそれぞれが別の記録として保存される、設計書2) -->
   <section class="screen" id="screen-quick-entry">
-    <div class="screen-header" style="padding:calc(12px + env(safe-area-inset-top, 0px)) 12px 10px;align-items:center;gap:4px">
-      <button class="icon-btn" aria-label="閉じる" style="width:44px;height:44px" onclick="if(!_touchGuard()) closeQuickEntrySheet()">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
-      </button>
+    <div class="add-header">
+      <button class="link-btn" onclick="if(!_touchGuard()) closeQuickEntrySheet()">キャンセル</button>
       <h1>ひとことを追加</h1>
+      <button class="link-btn primary" onclick="if(!_touchGuard()) submitQuickEntry()">記録する</button>
     </div>
-    <div class="screen-scroll-content">
+    <div class="add-form">
       <button class="bean-bar-select" id="quick-entry-bean-select" onclick="if(!_touchGuard()) openBeanPicker('days')">
         <div class="bean-bar-thumb" id="quick-entry-bean-thumb"></div>
         <div class="bean-bar-text">
@@ -198,12 +197,6 @@
           </button>
         </div>
         <textarea id="quick-entry-daily-text" class="quick-entry-textfield" rows="4" placeholder="今日あったことをひとこと…(任意)" oninput="autoGrowTextarea(this)"></textarea>
-      </div>
-
-      <div class="quick-entry-actions">
-        <button class="round-btn primary" aria-label="記録する" onclick="if(!_touchGuard()) submitQuickEntry()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-        </button>
       </div>
     </div>
   </section>
