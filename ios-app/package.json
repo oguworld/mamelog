@@ -1,6 +1,6 @@
 {
   "name": "beandiary-ios",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Bean Diary iOS App (Capacitor)",
   "private": true,
   "scripts": {
@@ -22,5 +22,5 @@
     "@capacitor/cli": "^6.0.0",
     "@capacitor/ios": "^6.0.0"
   },
-  "releaseNotes": "ひとこと入力画面を改善し、「豆へのひとこと」と「日常のひとこと」を分けて記録できるように対応。入力中に誤ってシートが閉じてしまう不具合も修正。"
+  "releaseNotes": "ひとこと入力シートの✕ボタンが豆の情報と重なって見える不具合と、シートが画面からはみ出ることがある不具合を修正。"
 }

@@ -313,7 +313,10 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 
 .quick-entry-body { display: flex; flex-direction: column; gap: 10px; }
 #quick-entry-overlay .confirm-dialog { position: relative; }
-.sheet-close-btn { position: absolute; top: 12px; right: 12px; z-index: 1; }
+/* top:12pxだと32px分のボタン自身がダイアログのpadding(24px)に食い込み、直下の
+   記録する豆バーと重なってしまっていた(2026-11-30実機報告)。ダイアログの外側・
+   右上に浮かせる(写真ライトボックスの閉じるボタンと同じ考え方)ことで重なりを無くす */
+.sheet-close-btn { position: absolute; top: -44px; right: 0; z-index: 1; }
 /* ☕豆へのひとこと・📝日常のひとことの2ブロック(設計書2、トグルではなく常時両方表示) */
 .entry-kind-block { display: flex; flex-direction: column; gap: 8px; border-radius: 16px; padding: 12px; }
 .entry-kind-block.taste { background: var(--caramel-pale); }
@@ -664,6 +667,14 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
      max-height+overflow-yが安全弁になるので、画面が低い端末でも溢れた分は
      シート内でスクロールするだけで崩れない */
   align-items: flex-start; padding-top: calc(15vh + env(safe-area-inset-top, 0px));
+}
+/* 上記のpadding-top分を差し引いたmax-heightにしないと、シート自身は自分のmax-height
+   以内に収まっていても、padding-topで押し下げられた結果シート下端がビューポートの外に
+   はみ出す(overlay自体はスクロールしないため、はみ出た分は本当に見えなくなる)。
+   下に24pxの余白も確保し、送信ボタンが画面の一番下ギリギリに張り付かないようにする
+   (設計書2で縦に長くなったため顕在化、2026-11-30) */
+#quick-entry-overlay .confirm-dialog, #entry-edit-overlay .confirm-dialog {
+  max-height: calc(100vh - 15vh - env(safe-area-inset-top, 0px) - 24px);
 }
 .confirm-dialog {
   background: var(--warm-white); border-radius: var(--radius-card); padding: 24px;
