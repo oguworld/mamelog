@@ -663,22 +663,9 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
   display: none; align-items: center; justify-content: center; padding: 24px;
 }
 .overlay.visible { display: flex; }
-/* テキスト入力を伴うシートは画面上部に固定する(中央寄せだとキーボード表示時に
-   下部のボタンがキーボードの下に隠れてしまうため)。今日の一言シートは★・淹れ方・
-   写真枠が増えて縦に長くなったため、上の余白は最小限にして縦スペースを確保する。
-   ネイティブアプリ(ノッチ/Dynamic Island)はSafariのアドレスバーと違いビューポートの
-   y=0が画面物理上端と一致するため、固定40pxだけではステータスバーに近すぎる。
-   .screen-headerと同じくenv(safe-area-inset-top)を加算して余白を確保する */
-/* 新規ひとこと入力(quick-entry-overlay)は2026-11-30にモーダルをやめて通常スクリーン
-   (screen-quick-entry)に変更したため、このtop寄せ対応は編集シートのみに残す。
-   編集シートは1種別分のフォームのみで縦に長くなりにくいが、万一溢れてもmax-height+
-   overflow-yが安全弁になる */
-#entry-edit-overlay {
-  align-items: flex-start; padding-top: calc(15vh + env(safe-area-inset-top, 0px));
-}
-#entry-edit-overlay .confirm-dialog {
-  max-height: calc(100vh - 15vh - env(safe-area-inset-top, 0px) - 24px);
-}
+/* 新規ひとこと入力・ひとこと編集は2026-11-30/12-01にモーダルをやめて通常スクリーン
+   (screen-quick-entry・screen-entry-edit)に変更したため、キーボード回避のための
+   top寄せ対応はこのoverlay共通ルールからは不要になった(screen.visible側に一本化)。 */
 .confirm-dialog {
   background: var(--warm-white); border-radius: var(--radius-card); padding: 24px;
   border: 1px solid var(--sand);

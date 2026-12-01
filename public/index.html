@@ -396,9 +396,15 @@
   </div>
 
   <!-- ひとこと編集 -->
-  <div class="overlay" id="entry-edit-overlay">
-    <div class="confirm-dialog wide">
-      <div class="message" style="font-weight:700" id="entry-edit-title">ひとことを編集</div>
+  <!-- 「ひとことを編集」画面。新規シートと同じ理由(モーダルだとキーボード表示時に
+       下部が隠れる・中央寄せが崩れる)で通常のスクリーン方式にする(2026-12-01) -->
+  <section class="screen" id="screen-entry-edit">
+    <div class="add-header">
+      <button class="link-btn" id="entry-edit-cancel-btn">キャンセル</button>
+      <h1 id="entry-edit-title">ひとことを編集</h1>
+      <button class="link-btn primary" id="entry-edit-save-btn">保存</button>
+    </div>
+    <div class="add-form">
       <button class="bean-bar-select" id="entry-edit-bean-select" onclick="if(!_touchGuard()) openBeanPicker('entry-edit')">
         <div class="bean-bar-thumb" id="entry-edit-bean-thumb"></div>
         <div class="bean-bar-text">
@@ -412,11 +418,8 @@
         <input type="text" id="entry-edit-brew" class="entry-brew-input" placeholder="淹れ方(任意)">
       </div>
       <textarea id="entry-edit-text" class="quick-entry-textfield" rows="5" oninput="autoGrowTextarea(this)"></textarea>
-      <div class="actions">
-        <button class="cancel" id="entry-edit-cancel-btn">キャンセル</button>
-        <button class="ok" id="entry-edit-save-btn">保存</button>
-      </div>
     </div>
+  </section>
   </div>
 
   <!-- 写真を大きく見るライトボックス(小さいサムネイル共通。アルバム機能ではなく単純な拡大表示) -->

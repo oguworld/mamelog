@@ -361,7 +361,7 @@ function renderSettingsScreen() {
 }
 
 /* ══════════════════════ 画面遷移 ══════════════════════ */
-const ALL_SCREENS = ['beans', 'days', 'wiki', 'preference', 'add', 'settings', 'quick-entry'];
+const ALL_SCREENS = ['beans', 'days', 'wiki', 'preference', 'add', 'settings', 'quick-entry', 'entry-edit'];
 
 // メインFABはどの主要タブ(豆/日々/豆知識)からでも共通。タップすると「豆を追加」
 // 「ひとことを追加」を選べる小さなメニューがFABの真上に開く。
@@ -395,7 +395,7 @@ function showScreen(name) {
   ALL_SCREENS.forEach((s) => {
     document.getElementById('screen-' + s).classList.toggle('visible', s === name);
   });
-  document.getElementById('bottom-nav').style.display = (name === 'settings' || name === 'quick-entry') ? 'none' : 'flex';
+  document.getElementById('bottom-nav').style.display = (name === 'settings' || name === 'quick-entry' || name === 'entry-edit') ? 'none' : 'flex';
   const showFab = name === 'beans' || name === 'days' || name === 'wiki';
   document.getElementById('quick-entry-fab-layer').style.display = showFab ? 'block' : 'none';
   adjustScreenPadding(name);
@@ -1851,7 +1851,6 @@ function startEditEntry() {
   if (!entry) return;
 
   const kind = entry.kind || 'taste';
-  const overlay = document.getElementById('entry-edit-overlay');
   const input = document.getElementById('entry-edit-text');
   const brewInput = document.getElementById('entry-edit-brew');
   const saveBtn = document.getElementById('entry-edit-save-btn');
@@ -1883,12 +1882,10 @@ function startEditEntry() {
   renderEditRating();
   renderEditBean();
   _entryEditSetBean = (beanId) => { editBeanId = beanId; renderEditBean(); };
-  overlay.classList.add('visible');
-  // overlayがdisplay:noneの間はscrollHeightが0になるため、visible化した後に計測する
+  showScreen('entry-edit');
   autoGrowTextarea(input);
 
   function cleanup() {
-    overlay.classList.remove('visible');
     saveBtn.removeEventListener('click', onSave);
     cancelBtn.removeEventListener('click', onCancel);
     _entryEditSetBean = null;
@@ -1908,11 +1905,12 @@ function startEditEntry() {
     }
     await dbPut('entries', entry);
     cleanup();
+    switchNav(_lastMainTab);
     renderBeansList();
     renderDaysList();
     showToast('更新しました');
   }
-  function onCancel() { cleanup(); }
+  function onCancel() { cleanup(); switchNav(_lastMainTab); }
   saveBtn.addEventListener('click', onSave);
   cancelBtn.addEventListener('click', onCancel);
 }
