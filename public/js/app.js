@@ -1266,7 +1266,13 @@ async function ensureBeanOrder() {
 }
 
 function renderBeansList() {
-  let list = beansCache.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  // 「今日のひとことで選べる」がONの豆を先に、OFFの豆を後に。各グループ内は従来通りorder順
+  // (ユーザー要望、2026-12-02)。
+  let list = beansCache.slice().sort((a, b) => {
+    const activeDiff = (a.inUse === false ? 1 : 0) - (b.inUse === false ? 1 : 0);
+    if (activeDiff !== 0) return activeDiff;
+    return (a.order ?? 0) - (b.order ?? 0);
+  });
   if (roastFilter !== 'all') list = list.filter((b) => b.roast === roastFilter);
   document.getElementById('beans-count').textContent = `${beansCache.length} 種類の豆`;
   document.getElementById('beans-empty').style.display = beansCache.length === 0 ? 'block' : 'none';
