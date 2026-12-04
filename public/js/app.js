@@ -115,7 +115,12 @@ async function attemptAppUnlock(retriesLeft = 10) {
   try {
     const { isAvailable } = await Biometric.checkBiometry();
     if (!isAvailable) { hideAppLockOverlay(); return; } // Face ID/Touch ID未設定の端末では閉じ込めない
-    await Biometric.authenticate({
+    // authenticate()はnpmパッケージのJSラッパーのみが持つ便利メソッドで、Capacitorのネイティブ
+    // ブリッジが自動登録するのは実際に@objcで公開されたinternalAuthenticateのみ(bundlerを使わず
+    // グローバル経由でプラグインを呼ぶこのプロジェクトの構成では、そのJSラッパーは読み込まれない)。
+    // そのためauthenticate()はundefinedで、呼び出すとTypeErrorになり.codeを持たないため
+    // 下のcatchで無言握りつぶしになっていた。ネイティブメソッドを直接呼ぶのが正解。
+    await Biometric.internalAuthenticate({
       reason: 'Bean Diaryのロックを解除します',
       allowDeviceCredential: true,
     });
