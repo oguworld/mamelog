@@ -79,6 +79,51 @@ if (_isCapacitorApp) {
 }
 
 /* ══════════════════════════════════════════════
+ * Face IDロック(設定「起動時に顔認証を求める」がONの場合のみ、2026-12-04追加)
+ * 日記アプリとして「人に見られたくない」という要望のため、起動時だけでなく、
+ * 他のアプリに切り替えてから戻ってきたとき(バックグラウンド復帰)にも再度
+ * 認証を求める。バックグラウンドに回った瞬間にロック画面を表示することで、
+ * マルチタスク切り替え画面のプレビューにも日記の中身を見せないようにする。
+ * capacitor-native-biometric(ios-app/package.jsonで導入)をCameraプラグインと
+ * 同じくグローバルのCapacitor.Pluginsから取得する。Web版には相当の仕組みが
+ * 無いため対象外(ユーザー確認済み、設定画面でもネイティブアプリ限定で表示)。 */
+let _appLocked = false;
+function showAppLockOverlay() {
+  _appLocked = true;
+  document.getElementById('app-lock-overlay').classList.add('visible');
+}
+function hideAppLockOverlay() {
+  _appLocked = false;
+  document.getElementById('app-lock-overlay').classList.remove('visible');
+}
+async function attemptAppUnlock() {
+  const Biometric = window.Capacitor?.Plugins?.NativeBiometric;
+  if (!Biometric) return; // プラグイン未取得時は安全側でロックを維持し、再試行ボタンに任せる
+  try {
+    const { isAvailable } = await Biometric.isAvailable();
+    if (!isAvailable) { hideAppLockOverlay(); return; } // Face ID/Touch ID未設定の端末では閉じ込めない
+    await Biometric.verifyIdentity({
+      reason: 'Bean Diaryのロックを解除します',
+      title: '本人確認',
+      useFallback: true,
+    });
+    hideAppLockOverlay();
+  } catch (_) {
+    // 失敗・キャンセル時はロックされたまま。再試行ボタンで再チャレンジできる
+  }
+}
+if (_isCapacitorApp) {
+  window.Capacitor?.Plugins?.App?.addListener('appStateChange', ({ isActive }) => {
+    if (!settings.faceIdLockEnabled) return;
+    if (!isActive) {
+      showAppLockOverlay();
+    } else if (_appLocked) {
+      attemptAppUnlock();
+    }
+  });
+}
+
+/* ══════════════════════════════════════════════
  * ネイティブアプリ内の外部サイトリンク
  * ネイティブアプリのWebViewを外部サイトへそのまま遷移させると、ブラウザの
  * タブ・戻るボタンに相当するUIが一切ないため元のアプリに戻れなくなる
@@ -249,6 +294,7 @@ const DEFAULT_SETTINGS = {
   startupScreen: 'beans',
   lastUsedBeanId: null,
   preferenceAnalysis: null,
+  faceIdLockEnabled: false,
 };
 let settings = { ...DEFAULT_SETTINGS };
 
@@ -358,6 +404,9 @@ function renderSettingsScreen() {
   const themeLabel = { auto: '自動(端末に合わせる)', light: 'ライト', dark: 'ダーク' }[settings.theme];
   document.getElementById('settings-theme-value').textContent = themeLabel;
   document.getElementById('settings-startup-value').textContent = settings.startupScreen === 'beans' ? '豆' : '日々';
+  // Face IDロックはネイティブアプリ限定(Web版には相当の仕組みが無いため、ユーザー確認済み)
+  document.getElementById('settings-security-section').style.display = _isCapacitorApp ? 'flex' : 'none';
+  document.getElementById('toggle-face-id-lock').classList.toggle('on', settings.faceIdLockEnabled);
 }
 
 /* ══════════════════════ 画面遷移 ══════════════════════ */
@@ -1984,7 +2033,7 @@ function wireLongPress(nodeList, callback, ms = 550) {
 function renderPillRow(containerId, options, selected, onSelect) {
   const row = document.getElementById(containerId);
   row.innerHTML = options.map((opt) =>
-    `<button type="button" class="pill${opt === selected ? ' active' : ''}" data-value="${opt}">${opt.length > 3 ? opt.slice(0, 1) : opt}</button>`
+    `<button type="button" class="pill${opt === selected ? ' active' : ''}" data-value="${opt}">${escapeHtml(opt)}</button>`
   ).join('');
   row.querySelectorAll('.pill').forEach((btn) => {
     btn.addEventListener('click', () => onSelect(btn.dataset.value === selected ? null : btn.dataset.value));
@@ -2267,6 +2316,10 @@ function registerServiceWorker() {
 /* ══════════════════════ 初期化 ══════════════════════ */
 async function init() {
   loadSettings();
+  if (_isCapacitorApp && settings.faceIdLockEnabled) {
+    showAppLockOverlay();
+    attemptAppUnlock();
+  }
   applyTheme();
   registerServiceWorker();
   _db = await openDB();

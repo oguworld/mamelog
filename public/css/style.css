@@ -555,7 +555,7 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 .pill-row { display: flex; gap: 6px; }
 .pill {
   flex: 1; text-align: center; background: var(--sand); color: var(--espresso);
-  font-size: 12.5px; padding: 11px 0; border-radius: 12px; border: 0; cursor: pointer;
+  font-size: 12.5px; line-height: 1.3; padding: 11px 4px; border-radius: 12px; border: 0; cursor: pointer;
 }
 .pill.active { background: var(--caramel); color: var(--warm-white); font-weight: 700; }
 
@@ -693,6 +693,21 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
   opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
 }
 .toast.visible { opacity: 1; }
+
+/* Face IDロック画面。他のoverlay(z-index:9000)より必ず上に来るようにする */
+.app-lock-overlay {
+  position: fixed; inset: 0; z-index: 10000; background: var(--cream);
+  display: none; align-items: center; justify-content: center; padding: 24px;
+}
+.app-lock-overlay.visible { display: flex; }
+.app-lock-body { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.app-lock-icon { width: 72px; height: 72px; border-radius: 20px; box-shadow: var(--shadow-float); }
+.app-lock-title { font-size: 15px; font-weight: 700; color: var(--espresso); }
+.app-lock-btn {
+  margin-top: 8px; background: var(--caramel); color: var(--warm-white); border: 0;
+  border-radius: var(--radius-btn); font-weight: 700; font-size: 14px; padding: 12px 24px;
+  min-height: 44px; cursor: pointer; font-family: inherit;
+}
 
 /* 閉じる✕ボタン(CLAUDE.md規約: 32×32px、円形) */
 .close-btn {

@@ -69,6 +69,9 @@
 ## 音声入力
 日々のひとこと入力欄にWeb Speech API(ブラウザ版)+ `@capacitor-community/speech-recognition`(ネイティブアプリ版)を併用する。SafariのWKWebViewはWeb Speech API未対応のため、ネイティブアプリでは`window.Capacitor.Plugins.SpeechRecognition`を使う(Cameraプラグインと同じくESモジュールimportは使わずグローバル経由)。iOS `Info.plist`に`NSMicrophoneUsageDescription`・`NSSpeechRecognitionUsageDescription`の追加が必須。
 
+## Face IDロック(設定画面、2026-12-04追加)
+設定画面の「セキュリティ」セクション(ネイティブアプリのみ表示、Web版には相当の仕組みが無いため対象外・ユーザー確認済み)にある「起動時に顔認証を求める」をONにすると、アプリ起動時・他アプリからのバックグラウンド復帰時にFace ID(`capacitor-native-biometric`、`window.Capacitor.Plugins.NativeBiometric`をグローバル経由で使用)での確認を求める。バックグラウンドに回った瞬間にロック画面を表示するため、マルチタスク切り替え画面のプレビューにも中身を見せない。Face ID/Touch ID未設定の端末では閉じ込め防止のため自動でロック解除する。失敗・端末パスコードへのフォールバックは`useFallback:true`で許容する。iOS `Info.plist`に`NSFaceIDUsageDescription`の追加が必須。
+
 ## フィードバック(設定画面、2026-11-30追加)
 設定画面の「フィードバック」セクションから自由記述を送信すると、`POST /api/feedback`経由でLINEに通知が届く(SG在住Naviと同じLINE公式アカウント・同じ通知先ユーザーを共用、環境変数`LINE_CHANNEL_ACCESS_TOKEN`・`LINE_USER_ID`はVPS上の`.env`にSG在住Naviと同じ値を設定済み)。フィードバック本文はサーバーに保存せず、LINEへの中継のみ(ステートレス)。レート制限は`feedbackLimiter`(1分あたり5回)。
 
