@@ -96,11 +96,22 @@ function hideAppLockOverlay() {
   _appLocked = false;
   document.getElementById('app-lock-overlay').classList.remove('visible');
 }
-async function attemptAppUnlock() {
+// Capacitorのネイティブブリッジは、起動直後の最初のinit()呼び出し時点では
+// プラグインの非同期ロード(このプラグインはios/android実装をimport()で遅延ロードする
+// 作りのため)が終わっていないことがある。即座にBiometric未取得と判定して諦めず、
+// 短い間隔で数回だけ再試行する(ボタン連打ではなく自動リトライ)。
+async function attemptAppUnlock(retriesLeft = 10) {
   // registerPlugin('BiometricAuthNative', ...)で登録されているため、グローバル経由では
   // この名前で取得する(パッケージのBiometricAuthエクスポートはこのproxyそのもの)。
   const Biometric = window.Capacitor?.Plugins?.BiometricAuthNative;
-  if (!Biometric) return; // プラグイン未取得時は安全側でロックを維持し、再試行ボタンに任せる
+  if (!Biometric) {
+    if (retriesLeft > 0) {
+      setTimeout(() => attemptAppUnlock(retriesLeft - 1), 200);
+    } else {
+      showToast('Face ID機能を初期化できませんでした。もう一度お試しください');
+    }
+    return;
+  }
   try {
     const { isAvailable } = await Biometric.checkBiometry();
     if (!isAvailable) { hideAppLockOverlay(); return; } // Face ID/Touch ID未設定の端末では閉じ込めない
@@ -109,8 +120,11 @@ async function attemptAppUnlock() {
       allowDeviceCredential: true,
     });
     hideAppLockOverlay();
-  } catch (_) {
-    // 失敗・キャンセル時はロックされたまま。再試行ボタンで再チャレンジできる
+  } catch (err) {
+    // キャンセル(userCancel)は無言でよいが、それ以外の失敗は原因が分かるようトーストで伝える
+    if (err && err.code && err.code !== 'userCancel') {
+      showToast('認証に失敗しました: ' + err.code);
+    }
   }
 }
 if (_isCapacitorApp) {

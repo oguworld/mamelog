@@ -465,7 +465,7 @@
     <div class="app-lock-body">
       <img src="icons/icon-192.png" alt="Bean Diary" class="app-lock-icon">
       <div class="app-lock-title">Bean Diaryはロックされています</div>
-      <button class="app-lock-btn" onclick="attemptAppUnlock()">🔒 Face IDで開く</button>
+      <button class="app-lock-btn" onclick="if(!_touchGuard()) attemptAppUnlock()">🔒 Face IDで開く</button>
     </div>
   </div>
 </div>
