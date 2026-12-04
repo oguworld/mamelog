@@ -104,7 +104,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSSpeechRecognitionUsageDescription string 'ひとことの音声入力を文字に変換するために使用します。'" ios/App/App/Info.plist || \
           /usr/libexec/PlistBuddy -c "Set :NSSpeechRecognitionUsageDescription 'ひとことの音声入力を文字に変換するために使用します。'" ios/App/App/Info.plist
 
-      # capacitor-native-biometric(設定「起動時に顔認証を求める」がONの場合のFace IDロック)用。
+      # @aparajita/capacitor-biometric-auth(設定「起動時に顔認証を求める」がONの場合のFace IDロック)用。
       # 未設定だと実機でFace ID自体が起動できずエラーになる。
       - name: Set Face ID usage description in Info.plist
         run: |

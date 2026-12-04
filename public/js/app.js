@@ -97,15 +97,16 @@ function hideAppLockOverlay() {
   document.getElementById('app-lock-overlay').classList.remove('visible');
 }
 async function attemptAppUnlock() {
-  const Biometric = window.Capacitor?.Plugins?.NativeBiometric;
+  // registerPlugin('BiometricAuthNative', ...)で登録されているため、グローバル経由では
+  // この名前で取得する(パッケージのBiometricAuthエクスポートはこのproxyそのもの)。
+  const Biometric = window.Capacitor?.Plugins?.BiometricAuthNative;
   if (!Biometric) return; // プラグイン未取得時は安全側でロックを維持し、再試行ボタンに任せる
   try {
-    const { isAvailable } = await Biometric.isAvailable();
+    const { isAvailable } = await Biometric.checkBiometry();
     if (!isAvailable) { hideAppLockOverlay(); return; } // Face ID/Touch ID未設定の端末では閉じ込めない
-    await Biometric.verifyIdentity({
+    await Biometric.authenticate({
       reason: 'Bean Diaryのロックを解除します',
-      title: '本人確認',
-      useFallback: true,
+      allowDeviceCredential: true,
     });
     hideAppLockOverlay();
   } catch (_) {
