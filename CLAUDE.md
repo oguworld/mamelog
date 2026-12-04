@@ -27,7 +27,8 @@
 ## データモデル(端末内IndexedDB、DB名`beandiary`案)
 - `beans`ストア: id/photo/name/shop/origin/roast/process/purchaseDate/taste{酸味,苦味,甘味,コク,香り}/rating/brew/flavorNotes/sourceUrl/createdAt(SPEC §2.1)
 - `entries`ストア: id/beanId(インデックス)/text/photo/createdAt(SPEC §2.1b)。text/photoはどちらか必須
-- `entries.kind`(`'taste'`省略時のデフォルト扱い、または`'daily'`、2026-11-30追加・設計書2): 「☕豆へのひとこと」と「📝日常のひとこと」の種別。beanIdは両方とも必須(「軸は豆」の前提は変えない)。新規入力シートはこの2種を常時両方表示し(トグル/タブ切り替えは無し)、どちらか書いた方・両方書けばそれぞれ別entryとして保存される。`kind==='daily'`はrating・brewを持たない(常に0/空)
+- `entries.kind`(`'taste'`省略時のデフォルト扱い、または`'daily'`、2026-11-30追加・設計書2): 「☕豆へのひとこと」と「📝日常のひとこと」の種別。新規入力シートはこの2種を常時両方表示し(トグル/タブ切り替えは無し)、どちらか書いた方・両方書けばそれぞれ別entryとして保存される。`kind==='daily'`はrating・brewを持たない(常に0/空)
+- `entries.beanId`はnull許容(2026-12-04変更): 豆選択シートに「豆を選ばない」を追加し、豆に紐付けないひとこと(外で飲んだコーヒー・豆と無関係な日常の出来事等)も残せるようにした。「軸は豆」が基本方針であることは変わらないが、例外的にbeanId無しの記録を許容する。beanId===nullの記録は該当する豆のタイムラインには出ない(当然)が、日々タブには通常通り表示される
 - 写真は保存前に長辺900px・JPEG品質0.8にクライアント側(Canvas)で縮小してから格納
 - バックアップ書き出し/復元(JSON、写真のBase64埋め込み)・全データ削除は設定画面から(SPEC §2.2-5)
 

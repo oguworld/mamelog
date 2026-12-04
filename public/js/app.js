@@ -1489,8 +1489,9 @@ function activeBeans() {
 
 function updateQuickEntryBeanLabel() {
   const bean = beansCache.find((b) => b.id === _daysSelectedBeanId);
-  document.getElementById('quick-entry-bean-label').textContent = bean ? bean.name : '豆を選ぶ';
   const thumb = document.getElementById('quick-entry-bean-thumb');
+  document.getElementById('quick-entry-bean-label').textContent =
+    _daysSelectedBeanId === null ? '豆を選ばない' : (bean ? bean.name : '豆を選ぶ');
   thumb.style.cssText = bean ? beanThumbStyle(bean) : '';
   thumb.innerHTML = bean && bean.photo ? '' : beanIconSvg(24);
 }
@@ -1527,6 +1528,13 @@ function renderDaysKindFilterChips() {
   });
 }
 
+// 豆に紐付けていない記録(beanId===null)と、紐付け先の豆が削除された記録を区別して表示する
+// (ユーザー要望、2026-12-04: 豆に紐付けなくてもひとことを残せるように)。
+function entryBeanMetaHtml(entry, bean) {
+  if (!entry.beanId) return '豆なし';
+  return `${beanIconSvg(12)}${escapeHtml(bean ? bean.name : '削除済みの豆')}`;
+}
+
 function entryCardHtml(entry) {
   const bean = beansCache.find((b) => b.id === entry.beanId);
   const d = new Date(entry.createdAt);
@@ -1535,7 +1543,7 @@ function entryCardHtml(entry) {
   return `
     <button class="entry-card" data-entry-id="${entry.id}">
       <div class="entry-card-body">
-        <div class="entry-card-meta">${kindIcon} ${beanIconSvg(12)}${escapeHtml(bean ? bean.name : '削除済みの豆')} ・ ${formatTime(d)}</div>
+        <div class="entry-card-meta">${kindIcon} ${entryBeanMetaHtml(entry, bean)} ・ ${formatTime(d)}</div>
         ${entry.rating ? `<div class="entry-card-rating">${starsHtml(entry.rating, 12)}</div>` : ''}
         <div class="entry-card-text">${escapeHtml(entry.text || '')}</div>
         ${entry.brew ? `<div class="entry-card-brew">${escapeHtml(entry.brew)}</div>` : ''}
@@ -1582,7 +1590,7 @@ function mergedEntryCardHtml(taste, daily) {
   return `
     <button class="entry-card" data-entry-id="${taste.id}">
       <div class="entry-card-body">
-        <div class="entry-card-meta">${beanIconSvg(12)}${escapeHtml(bean ? bean.name : '削除済みの豆')} ・ ${formatTime(d)}</div>
+        <div class="entry-card-meta">${entryBeanMetaHtml(taste, bean)} ・ ${formatTime(d)}</div>
         <div class="entry-kind-merge-row">
           <span class="entry-kind-merge-icon">☕</span>
           <div class="entry-kind-merge-body">
@@ -1707,10 +1715,14 @@ function renderDaysList() {
 
   const active = activeBeans();
   if (_daysSelectedBeanId && !active.some((b) => b.id === _daysSelectedBeanId)) _daysSelectedBeanId = null;
-  if (!_daysSelectedBeanId && settings.lastUsedBeanId && active.some((b) => b.id === settings.lastUsedBeanId)) {
-    _daysSelectedBeanId = settings.lastUsedBeanId;
+  // ユーザーが明示的に「豆を選ばない」を選んだ場合は、ここでの自動選択で上書きしない
+  // (ユーザー要望、2026-12-04: 豆に紐付けなくてもひとことを残せるように)
+  if (!_daysNoBeanSelected) {
+    if (!_daysSelectedBeanId && settings.lastUsedBeanId && active.some((b) => b.id === settings.lastUsedBeanId)) {
+      _daysSelectedBeanId = settings.lastUsedBeanId;
+    }
+    if (!_daysSelectedBeanId && active.length) _daysSelectedBeanId = active[0].id;
   }
-  if (!_daysSelectedBeanId && active.length) _daysSelectedBeanId = active[0].id;
   updateQuickEntryBeanLabel();
 
   const container = document.getElementById('days-list');
@@ -1721,19 +1733,30 @@ function renderDaysList() {
 // 豆選択シートは「日々」タブのクイック入力・ひとこと編集の両方から共用する。
 // targetで呼び出し元を覚えておき、選択結果の反映先をselectDaysBeanで出し分ける。
 let _beanPickerTarget = 'quick-entry';
+// 豆に紐付けなくてもひとことを残せるように(ユーザー要望、2026-12-04)。
+// nullを選べるよう常に「豆を選ばない」を先頭に出す。
+let _daysNoBeanSelected = false;
 function openBeanPicker(target) {
   _beanPickerTarget = target || 'quick-entry';
   const overlay = document.getElementById('bean-picker-overlay');
   const list = document.getElementById('bean-picker-list');
   const active = activeBeans();
-  list.innerHTML = active.map((bean) => `
+  const noneOption = `
+    <button class="bean-card" style="padding:10px" onclick="selectDaysBean(null)">
+      <div class="bean-card-row">
+        <div class="bean-thumb" style="width:48px;height:48px;background:var(--cream);color:var(--text-muted);display:grid;place-items:center">${beanIconSvg(22)}</div>
+        <div class="bean-card-body"><div class="bean-card-name" style="font-size:14px">豆を選ばない</div></div>
+      </div>
+    </button>`;
+  const beansHtml = active.map((bean) => `
     <button class="bean-card" style="padding:10px" onclick="selectDaysBean('${bean.id}')">
       <div class="bean-card-row">
         <div class="bean-thumb" style="width:48px;height:48px;${beanThumbStyle(bean)}">${bean.photo ? '' : beanIconSvg(22)}</div>
         <div class="bean-card-body"><div class="bean-card-name" style="font-size:14px">${escapeHtml(bean.name)}</div></div>
       </div>
     </button>
-  `).join('') || '<div style="color:var(--text-muted);font-size:14px;text-align:center;padding:12px">使用中の豆がありません。豆の編集画面で「今日のひとことで選べるようにする」をONにしてください。</div>';
+  `).join('');
+  list.innerHTML = noneOption + (beansHtml || '<div style="color:var(--text-muted);font-size:14px;text-align:center;padding:12px">使用中の豆がありません。豆の編集画面で「今日のひとことで選べるようにする」をONにしてください。</div>');
   overlay.classList.add('visible');
 }
 function closeBeanPicker() {
@@ -1744,6 +1767,7 @@ function selectDaysBean(beanId) {
     _entryEditSetBean(beanId);
   } else {
     _daysSelectedBeanId = beanId;
+    _daysNoBeanSelected = beanId === null;
     updateQuickEntryBeanLabel();
   }
   closeBeanPicker();
@@ -1760,6 +1784,7 @@ function renderQuickEntryRating() {
 function openQuickEntryForBean(beanId, event) {
   event.stopPropagation();
   _daysSelectedBeanId = beanId;
+  _daysNoBeanSelected = false;
   openQuickEntrySheetFromFab();
 }
 
@@ -1788,8 +1813,9 @@ function closeQuickEntrySheet() {
  * 新規入力シートは☕豆へのひとこと・📝日常のひとことを常時両方表示し(設計書2)、
  * どちらか書いた方(両方でもよい)だけをそれぞれ別のentry(kind違い)として保存する。 */
 async function submitQuickEntry() {
+  // 豆に紐付けなくてもひとことを残せるように(ユーザー要望、2026-12-04)。
+  // beanIdはnullのまま保存してよい。
   const beanId = _daysSelectedBeanId;
-  if (!beanId) { showToast('先に豆を登録・選択してください'); return; }
 
   const tasteTextInput = document.getElementById('quick-entry-text');
   const dailyTextInput = document.getElementById('quick-entry-daily-text');
@@ -1830,8 +1856,12 @@ async function submitQuickEntry() {
   _quickEntryRating = 0;
   renderQuickEntryRating();
   renderQuickEntryPhotos();
-  settings.lastUsedBeanId = beanId;
-  saveSettings();
+  // 「豆を選ばない」を選んだ場合は、次回開いたときの既定の豆(最後に使った豆)を
+  // nullで上書きしない(あくまで今回だけ豆なしにしたい、というケースを想定)
+  if (beanId) {
+    settings.lastUsedBeanId = beanId;
+    saveSettings();
+  }
 
   closeQuickEntrySheet();
   renderDaysList();
@@ -1881,7 +1911,7 @@ function startEditEntry() {
   }
   function renderEditBean() {
     const bean = beansCache.find((b) => b.id === editBeanId);
-    beanLabel.textContent = bean ? bean.name : '豆を選ぶ';
+    beanLabel.textContent = editBeanId === null ? '豆を選ばない' : (bean ? bean.name : '豆を選ぶ');
     beanThumb.style.cssText = bean ? beanThumbStyle(bean) : '';
     beanThumb.innerHTML = bean && bean.photo ? '' : beanIconSvg(24);
   }
@@ -1902,7 +1932,6 @@ function startEditEntry() {
       showToast('ひとこと、または写真が必要です');
       return;
     }
-    if (!editBeanId) { showToast('豆を選んでください'); return; }
     entry.text = newText;
     entry.beanId = editBeanId;
     if (kind !== 'daily') {
