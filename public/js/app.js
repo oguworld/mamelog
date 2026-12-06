@@ -682,110 +682,13 @@ function preferenceSummaryHtml() {
   `;
 }
 
-/* ──────────────── フレーバーマップ(散布図、設計書3) ────────────────
- * X軸=酸味・Y軸=コク(各0-5)。AI不要、既存beansCache/entriesCacheの集計のみ。
- * tasteRadarSvg()と同じ「テンプレート文字列でSVGを手書き組み立て」方式を踏襲する。 */
-const FLAVOR_MAP_FAVORITE_THRESHOLD = 4;
-
-// taste入力済み(酸味>0 または コク>0)の豆だけを散布図用データに変換する。
-function computeFlavorMapPoints() {
-  return beansCache
-    .filter((b) => b.taste && (b.taste['酸味'] > 0 || b.taste['コク'] > 0))
-    .map((b) => {
-      const avgRating = computeBeanRating(b.id);
-      return {
-        beanId: b.id,
-        name: b.name || '',
-        x: b.taste['酸味'] || 0,
-        y: b.taste['コク'] || 0,
-        avgRating,
-        isFavorite: avgRating >= FLAVOR_MAP_FAVORITE_THRESHOLD,
-      };
-    });
-}
-
-// 酸味(X)・コク(Y)の散布図をSVGで組み立てる。Y軸はSVG座標が上0のため、
-// 「コクが高いほど上」になるよう反転させる(size - マッピング結果)。
-function flavorMapSvg(points, size) {
-  const pad = size * 0.14;
-  const plotSize = size - pad * 2;
-  const scale = (v) => pad + (v / 5) * plotSize;
-  const mapX = (x) => scale(x);
-  const mapY = (y) => size - scale(y); // 反転
-
-  const midX = pad + plotSize / 2;
-  const midY = pad + plotSize / 2;
-
-  // 中央を通る十字線のみ(5×5の目盛りグリッドは象限ラベル・データ点と重なり視認性を下げるため削除)
-  const axisCross = `<line x1="${midX}" y1="${pad}" x2="${midX}" y2="${size - pad}" stroke="var(--sand)" stroke-width="1.5"/>` +
-    `<line x1="${pad}" y1="${midY}" x2="${size - pad}" y2="${midY}" stroke="var(--sand)" stroke-width="1.5"/>`;
-
-  // 象限ラベル(各象限の外側の角付近に小さく・低コントラストで配置し、データ点と重なりにくくする)
-  const quadLabelFontSize = Math.max(11, size * 0.03);
-  const quadLabels = `
-    <text x="${pad + plotSize * 0.03}" y="${size - pad * 0.45}" text-anchor="start" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.35">穏やか・軽やか</text>
-    <text x="${size - pad * 0.45}" y="${size - pad * 0.45}" text-anchor="end" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.35">さっぱり・華やか</text>
-    <text x="${pad + plotSize * 0.03}" y="${pad * 0.9}" text-anchor="start" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.35">コク深い・まろやか</text>
-    <text x="${size - pad * 0.45}" y="${pad * 0.9}" text-anchor="end" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.35">パワフル・鮮烈</text>
-  `;
-
-  // 軸ラベル
-  const axisLabelFontSize = Math.max(11, size * 0.036);
-  const axisLabels = `
-    <text x="${size - pad}" y="${size - pad * 0.35}" text-anchor="end" font-size="${axisLabelFontSize}" fill="var(--text-muted)" font-weight="700">酸味 →</text>
-    <text x="${pad * 0.5}" y="${pad * 0.9}" text-anchor="start" font-size="${axisLabelFontSize}" fill="var(--text-muted)" font-weight="700">コク ↑</text>
-  `;
-
-  // データ点(評価なしでも最小サイズで通常描画。avgRating===0 ≠ 低評価)
-  const dots = points.map((p) => {
-    const cx = mapX(p.x);
-    const cy = mapY(p.y);
-    const r = p.isFavorite
-      ? 7 + Math.min(3, p.avgRating - FLAVOR_MAP_FAVORITE_THRESHOLD) * 1.5
-      : 5 + p.avgRating * 0.6;
-    const fill = p.isFavorite ? 'var(--caramel)' : 'var(--sand)';
-    const stroke = p.isFavorite ? 'var(--espresso-light)' : 'var(--text-muted)';
-    const glow = p.isFavorite ? `<circle cx="${cx}" cy="${cy}" r="${r + 5}" fill="var(--caramel)" opacity="0.22"/>` : '';
-    return `${glow}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.5" opacity="${p.isFavorite ? 0.95 : 0.75}"><title>${escapeHtml(p.name)}</title></circle>`;
-  }).join('');
-
-  return `<svg width="100%" viewBox="0 0 ${size} ${size}" class="flavor-map-svg">${axisCross}${quadLabels}${dots}${axisLabels}</svg>`;
-}
-
-function flavorMapSectionHtml() {
-  const points = computeFlavorMapPoints();
-  let bodyHtml;
-  if (points.length === 0) {
-    bodyHtml = `
-      <div class="empty-state">
-        <div class="empty-title">まだ味の記録がありません</div>
-        <div class="empty-desc">豆の追加・編集画面で酸味・コクを入力すると<br>フレーバーマップに表示されます</div>
-      </div>
-    `;
-  } else {
-    bodyHtml = `
-      <div class="flavor-map-card">
-        ${flavorMapSvg(points, 280)}
-        <div class="flavor-map-legend">
-          <span class="flavor-map-legend-item"><span class="flavor-map-legend-dot favorite"></span>お気に入り(★4以上)</span>
-          <span class="flavor-map-legend-item"><span class="flavor-map-legend-dot"></span>その他の豆</span>
-        </div>
-      </div>
-    `;
-  }
-  return `
-    <div class="preference-section-title">フレーバーマップ</div>
-    ${bodyHtml}
-  `;
-}
-
 /* ──────────────── 産地×焙煎度マトリクス(ヒートマップ、設計書3) ────────────────
  * origin自由入力テキストをキーワード部分一致でグルーピングする。大文字小文字・
  * 全角半角を問わない簡易正規化(NFKC+小文字化)で十分とする。 */
 const ORIGIN_GROUPS = [
-  { id: 'africa', label: 'アフリカ', keywords: ['アフリカ', 'エチオピア', 'ethiopia', 'ケニア', 'kenya', 'ルワンダ', 'rwanda', 'タンザニア', 'tanzania', 'ウガンダ', 'uganda', 'ブルンジ', 'burundi', 'イエメン', 'yemen'] },
-  { id: 'latin', label: '中南米', keywords: ['中南米', '南米', '中米', 'ブラジル', 'brazil', 'コロンビア', 'colombia', 'グアテマラ', 'guatemala', 'コスタリカ', 'costa rica', 'パナマ', 'panama', 'ホンジュラス', 'honduras', 'ペルー', 'peru', 'エルサルバドル', 'el salvador', 'ニカラグア', 'nicaragua', 'メキシコ', 'mexico', 'ボリビア', 'bolivia', 'エクアドル', 'ecuador'] },
-  { id: 'asia_pacific', label: 'アジア', keywords: ['アジア', '太平洋', 'インドネシア', 'indonesia', 'ベトナム', 'vietnam', 'インド', 'india', '中国', 'china', 'パプアニューギニア', 'papua', 'ハワイ', 'hawaii', 'タイ', 'thailand', 'ラオス', 'laos', '台湾', 'taiwan', 'フィリピン', 'philippines', '東ティモール', 'timor'] },
+  { id: 'africa', label: 'アフリカ', keywords: ['アフリカ', 'エチオピア', 'ethiopia', 'ケニア', 'kenya', 'ルワンダ', 'rwanda', 'タンザニア', 'tanzania', 'ウガンダ', 'uganda', 'ブルンジ', 'burundi', 'イエメン', 'yemen', 'マラウイ', 'malawi', 'ザンビア', 'zambia', 'ジンバブエ', 'zimbabwe', 'コンゴ', 'congo', 'カメルーン', 'cameroon', 'コートジボワール', 'ivory coast', 'マダガスカル', 'madagascar'] },
+  { id: 'latin', label: '中南米', keywords: ['中南米', '南米', '中米', 'カリブ', 'caribbean', 'ブラジル', 'brazil', 'コロンビア', 'colombia', 'グアテマラ', 'guatemala', 'コスタリカ', 'costa rica', 'パナマ', 'panama', 'ホンジュラス', 'honduras', 'ペルー', 'peru', 'エルサルバドル', 'el salvador', 'ニカラグア', 'nicaragua', 'メキシコ', 'mexico', 'ボリビア', 'bolivia', 'エクアドル', 'ecuador', 'ジャマイカ', 'jamaica', 'キューバ', 'cuba', 'ドミニカ', 'dominican', 'プエルトリコ', 'puerto rico', 'ベネズエラ', 'venezuela', 'ハイチ', 'haiti'] },
+  { id: 'asia_pacific', label: 'アジア', keywords: ['アジア', '太平洋', 'インドネシア', 'indonesia', 'ベトナム', 'vietnam', 'インド', 'india', '中国', 'china', '雲南', 'yunnan', 'パプアニューギニア', 'papua', 'ハワイ', 'hawaii', 'タイ', 'thailand', 'ラオス', 'laos', '台湾', 'taiwan', 'フィリピン', 'philippines', '東ティモール', 'timor', 'ミャンマー', 'myanmar', 'ネパール', 'nepal', 'スリランカ', 'sri lanka'] },
 ];
 
 // 全角半角・大文字小文字を問わない簡易正規化(NFKC+小文字化)。
@@ -794,17 +697,17 @@ function _normalizeOriginText(s) {
 }
 
 // originの自由入力テキストをキーワード部分一致でORIGIN_GROUPSのいずれかに分類する。
-// 空文字は「未設定」、いずれにも一致しなければ「その他/不明」として集計に含める(除外しない)。
+// 空文字は「未設定」、いずれにも一致しなければ「その他」として集計に含める(除外しない)。
 function groupOrigin(originString) {
   const norm = _normalizeOriginText(originString);
   if (!norm) return '未設定';
   for (const group of ORIGIN_GROUPS) {
     if (group.keywords.some((kw) => norm.includes(_normalizeOriginText(kw)))) return group.label;
   }
-  return 'その他/不明';
+  return 'その他';
 }
 
-const ORIGIN_GROUP_ROW_LABELS = [...ORIGIN_GROUPS.map((g) => g.label), 'その他/不明', '未設定'];
+const ORIGIN_GROUP_ROW_LABELS = [...ORIGIN_GROUPS.map((g) => g.label), 'その他', '未設定'];
 
 // 産地グループ×焙煎度のセルごとに、rating>0のentriesを集めて平均★評価・件数(豆の種類数)を算出する。
 // roast未設定の豆は列に入れられないため集計から除外する(呼び出し側で件数を注記する)。
@@ -969,7 +872,6 @@ function renderPreferenceScreen() {
   }
 
   container.innerHTML = preferenceSummaryHtml() +
-    `<div class="flavor-map-section">${flavorMapSectionHtml()}</div>` +
     `<div class="origin-roast-section">${originRoastMatrixSectionHtml()}</div>` +
     `<div class="preference-analysis-section">${analysisSectionHtml}</div>`;
 }
@@ -1889,7 +1791,7 @@ function mergedEntryCardHtml(taste, daily) {
     <button class="entry-card" data-entry-id="${taste.id}">
       <div class="entry-card-body">
         <div class="entry-card-meta">${entryBeanMetaHtml(taste, bean)} ・ ${formatTime(d)}</div>
-        <div class="entry-kind-merge-row">
+        <div class="entry-kind-merge-row" data-entry-id="${taste.id}">
           <span class="entry-kind-merge-icon">☕</span>
           <div class="entry-kind-merge-body">
             ${taste.rating ? `<div class="entry-card-rating">${starsHtml(taste.rating, 12)}</div>` : ''}
@@ -1898,13 +1800,13 @@ function mergedEntryCardHtml(taste, daily) {
           </div>
         </div>
         <div class="entry-kind-merge-divider"></div>
-        <div class="entry-kind-merge-row">
+        <div class="entry-kind-merge-row" data-entry-id="${daily.id}">
           <span class="entry-kind-merge-icon">📝</span>
           <div class="entry-card-text">${escapeHtml(daily.text || '')}</div>
         </div>
       </div>
       ${photos.length ? `
-        <div class="entry-photo-carousel">
+        <div class="entry-photo-carousel" data-entry-id="${daily.id}">
           <div class="entry-photo-frame" style="background-image:url(${photos[0]})" onclick="openPhotoLightboxForEntry('${daily.id}', 0, event)"></div>
           ${photos.length > 1 ? `<div class="entry-photo-dots">${photos.map((_, i) => `<span class="entry-photo-dot${i === 0 ? ' active' : ''}"></span>`).join('')}</div>` : ''}
         </div>` : ''}
@@ -2267,10 +2169,26 @@ async function deleteEntry(entryId) {
   showToast('削除しました');
 }
 
+// 統合カード(mergedEntryCardHtml、☕と📝を1枚にまとめた表示)では、長押しした位置に
+// よって操作対象が☕側か📝側かを判定する必要があるため、タイマー発火時に実際の指の
+// 位置から最も近い[data-entry-id]を探す(無ければ従来通りelの属性にフォールバック)。
 function wireLongPress(nodeList, callback, ms = 550) {
   nodeList.forEach((el) => {
     let timer = null;
-    const start = (e) => { e.stopPropagation(); timer = setTimeout(() => { el.dataset.longpressFired = '1'; callback(el); }, ms); };
+    let startX = 0;
+    let startY = 0;
+    const start = (e) => {
+      e.stopPropagation();
+      const point = e.touches ? e.touches[0] : e;
+      startX = point.clientX;
+      startY = point.clientY;
+      timer = setTimeout(() => {
+        el.dataset.longpressFired = '1';
+        const target = document.elementFromPoint(startX, startY);
+        const idHost = (target && target.closest('[data-entry-id]')) || el;
+        callback(idHost);
+      }, ms);
+    };
     const cancel = () => clearTimeout(timer);
     el.addEventListener('touchstart', start, { passive: true });
     el.addEventListener('touchend', cancel);

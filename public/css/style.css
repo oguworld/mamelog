@@ -260,22 +260,6 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 .preference-summary-card .value { font-size: 26px; font-weight: 700; color: var(--caramel); }
 .preference-summary-card .label { font-size: 11.5px; color: var(--text-muted); }
 
-/* フレーバーマップ(散布図、設計書3) */
-.flavor-map-section { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
-.flavor-map-card {
-  background: var(--warm-white); border-radius: var(--radius-card);
-  padding: 16px; box-shadow: var(--shadow-card);
-  display: flex; flex-direction: column; gap: 12px; align-items: center;
-}
-.flavor-map-svg { display: block; max-width: 320px; }
-.flavor-map-legend { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
-.flavor-map-legend-item { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-muted); }
-.flavor-map-legend-dot {
-  display: inline-block; width: 10px; height: 10px; border-radius: 50%;
-  background: var(--sand); border: 1.5px solid var(--text-muted); flex: none;
-}
-.flavor-map-legend-dot.favorite { background: var(--caramel); border-color: var(--espresso-light); }
-
 /* 産地×焙煎度マトリクス(ヒートマップ、設計書3) */
 .origin-roast-section { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
 .origin-roast-matrix-card {
