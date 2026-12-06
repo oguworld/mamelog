@@ -51,6 +51,12 @@
 - 分析結果はサーバーに保存しない(ステートレスなリレーのみ)。端末側では`settings.preferenceAnalysis`(localStorage、新規IndexedDBストアは作らない)に`{summary, recommendations, analyzedAt, basedOnCount}`として保存し、次回タブを開いたときに前回結果を表示する
 - レート制限: `recommendLimiter`(1分あたり5回、`/api/identify`より厳しい)
 
+## 好みタブの可視化(フレーバーマップ・産地×焙煎度マトリクス、2026-12-06追加)
+AI呼び出し不要、完全にクライアント側のみで`beansCache`/`entriesCache`を集計する2つの可視化。記録サマリー(既存)の直下、AI傾向分析・おすすめ(既存)の手前に配置。新規API・新規DBストア・新規フィールドは追加していない(設計書3参照)。
+- **フレーバーマップ(散布図)**: X軸=`bean.taste.酸味`・Y軸=`bean.taste.コク`(各0-5)で、taste入力済み(酸味>0またはコク>0)の豆を1点としてプロット(`computeFlavorMapPoints()`)。★評価は既存`computeBeanRating()`を再利用し、avgRating>=4を「お気に入り」として強調。評価なし(avgRating===0)の豆も最小サイズで通常描画し除外しない。座標変換・SVG生成は既存`tasteRadarSvg()`と同じ「テンプレート文字列でSVG手書き組み立て」方式(`flavorMapSvg()`、外部グラフライブラリ不使用)。象限ラベル4種は低opacity(0.45)で背景寄りに配置
+- **産地×焙煎度マトリクス(ヒートマップ)**: 行=`groupOrigin(originString)`でグルーピングした産地(新規定数`ORIGIN_GROUPS`、アフリカ/中南米/アジア・太平洋+その他/不明+未設定。NFKC正規化+小文字化でキーワード部分一致)、列=既存`ROAST_VALUES`(5段階)。各セルは`rating > 0`のentriesの平均★評価+豆の種類数(`computeOriginRoastMatrix()`)。背景色の濃さはCSS変数`--cell-opacity`経由で`var(--caramel)`のopacityを変化させる(生hex不使用)。該当entryが無いセルは「未経験ゾーン」、roast未設定の豆は集計から除外し件数を注記表示
+- いずれも空状態(対象データ0件)は既存`.empty-state`クラスを再利用
+
 ## AI豆インサイト(豆カード展開時、2026-11-28追加)
 - エンドポイント: `POST /api/bean-insight`、リクエスト`{ entries: [{ text, rating, brew }, ...] }`(その豆1件分の記録のみ、画像・豆名・店名は含めない、最大50件)
 - モデル: `claude-sonnet-4-6`。web_searchは使わない。`tools`+`tool_choice: {type:'tool', name:'bean_insight'}`で構造化出力を強制
@@ -112,7 +118,7 @@ CSS変数の二層構造(ベース変数→意味的エイリアス、SGBusNavi�
 日本語UI固定。SG在住Naviの`data-i18n`+`STRINGS.ja`機構は導入しない(SGBusNaviが英語固定でi18n機構を導入していない前例と同じ判断。過剰な抽象化を避ける)。文字列は直接HTML/JSに日本語で書く。
 
 ## スコープ外(初版で作らないもの)
-味のレーダーチャート(豆単体の味評価は別途実装済み。「傾向」としての統計画面は「好み」タブの記録サマリー+AI分析で限定的に対応済み、2026-11-24)・並び替え/フィルタ拡張・JSONエクスポート単体機能・SG店舗情報との連携・日々のメモへの味タグ付け・「今日の一杯」リマインド・クラウド同期・アカウント機能・通知/リマインド設定・Androidアプリ化(iOSのみ)。
+味のレーダーチャート(豆単体の味評価は別途実装済み。「傾向」としての統計画面は「好み」タブの記録サマリー+フレーバーマップ+産地×焙煎度マトリクス+AI分析で対応済み、2026-11-24・2026-12-06)・並び替え/フィルタ拡張・JSONエクスポート単体機能・SG店舗情報との連携・日々のメモへの味タグ付け・「今日の一杯」リマインド・クラウド同期・アカウント機能・通知/リマインド設定・Androidアプリ化(iOSのみ)。
 
 ## 開発フロー
 このリポジトリも`sg-weekend-app`と同じ規約に従う: 新機能・複数ファイルに跨る修正はplanner→orchestrator(builder→checker→closer)の順。設計の経緯は`.claude/plan.md`に末尾追記(「設計書N」の連番、このリポジトリ専用に1から開始)。

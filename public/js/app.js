@@ -682,6 +682,228 @@ function preferenceSummaryHtml() {
   `;
 }
 
+/* ──────────────── フレーバーマップ(散布図、設計書3) ────────────────
+ * X軸=酸味・Y軸=コク(各0-5)。AI不要、既存beansCache/entriesCacheの集計のみ。
+ * tasteRadarSvg()と同じ「テンプレート文字列でSVGを手書き組み立て」方式を踏襲する。 */
+const FLAVOR_MAP_FAVORITE_THRESHOLD = 4;
+
+// taste入力済み(酸味>0 または コク>0)の豆だけを散布図用データに変換する。
+function computeFlavorMapPoints() {
+  return beansCache
+    .filter((b) => b.taste && (b.taste['酸味'] > 0 || b.taste['コク'] > 0))
+    .map((b) => {
+      const avgRating = computeBeanRating(b.id);
+      return {
+        beanId: b.id,
+        name: b.name || '',
+        x: b.taste['酸味'] || 0,
+        y: b.taste['コク'] || 0,
+        avgRating,
+        isFavorite: avgRating >= FLAVOR_MAP_FAVORITE_THRESHOLD,
+      };
+    });
+}
+
+// 酸味(X)・コク(Y)の散布図をSVGで組み立てる。Y軸はSVG座標が上0のため、
+// 「コクが高いほど上」になるよう反転させる(size - マッピング結果)。
+function flavorMapSvg(points, size) {
+  const pad = size * 0.14;
+  const plotSize = size - pad * 2;
+  const scale = (v) => pad + (v / 5) * plotSize;
+  const mapX = (x) => scale(x);
+  const mapY = (y) => size - scale(y); // 反転
+
+  const midX = pad + plotSize / 2;
+  const midY = pad + plotSize / 2;
+
+  // グリッド(0〜5の目盛り線)
+  const gridLines = [0, 1, 2, 3, 4, 5].map((g) => {
+    const gx = scale(g);
+    const gy = scale(g);
+    return `<line x1="${gx}" y1="${pad}" x2="${gx}" y2="${size - pad}" stroke="var(--sand)" stroke-width="1"/>` +
+      `<line x1="${pad}" y1="${size - gy}" x2="${size - pad}" y2="${size - gy}" stroke="var(--sand)" stroke-width="1"/>`;
+  }).join('');
+  const axisCross = `<line x1="${midX}" y1="${pad}" x2="${midX}" y2="${size - pad}" stroke="var(--sand)" stroke-width="1.5"/>` +
+    `<line x1="${pad}" y1="${midY}" x2="${size - pad}" y2="${midY}" stroke="var(--sand)" stroke-width="1.5"/>`;
+
+  // 象限ラベル(データ点より手前に出さないよう低コントラストで背景寄りに配置)
+  const quadLabelFontSize = Math.max(11, size * 0.034);
+  const quadLabels = `
+    <text x="${pad + plotSize * 0.25}" y="${pad + plotSize * 0.78}" text-anchor="middle" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.45">穏やか・軽やか</text>
+    <text x="${pad + plotSize * 0.75}" y="${pad + plotSize * 0.78}" text-anchor="middle" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.45">さっぱり・華やか</text>
+    <text x="${pad + plotSize * 0.25}" y="${pad + plotSize * 0.22}" text-anchor="middle" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.45">コク深い・まろやか</text>
+    <text x="${pad + plotSize * 0.75}" y="${pad + plotSize * 0.22}" text-anchor="middle" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.45">パワフル・鮮烈</text>
+  `;
+
+  // 軸ラベル
+  const axisLabelFontSize = Math.max(11, size * 0.036);
+  const axisLabels = `
+    <text x="${size - pad}" y="${size - pad * 0.35}" text-anchor="end" font-size="${axisLabelFontSize}" fill="var(--text-muted)" font-weight="700">酸味 →</text>
+    <text x="${pad * 0.5}" y="${pad * 0.9}" text-anchor="start" font-size="${axisLabelFontSize}" fill="var(--text-muted)" font-weight="700">コク ↑</text>
+  `;
+
+  // データ点(評価なしでも最小サイズで通常描画。avgRating===0 ≠ 低評価)
+  const dots = points.map((p) => {
+    const cx = mapX(p.x);
+    const cy = mapY(p.y);
+    const r = p.isFavorite
+      ? 7 + Math.min(3, p.avgRating - FLAVOR_MAP_FAVORITE_THRESHOLD) * 1.5
+      : 5 + p.avgRating * 0.6;
+    const fill = p.isFavorite ? 'var(--caramel)' : 'var(--sand)';
+    const stroke = p.isFavorite ? 'var(--espresso-light)' : 'var(--text-muted)';
+    const glow = p.isFavorite ? `<circle cx="${cx}" cy="${cy}" r="${r + 5}" fill="var(--caramel)" opacity="0.22"/>` : '';
+    return `${glow}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.5" opacity="${p.isFavorite ? 0.95 : 0.75}"><title>${escapeHtml(p.name)}</title></circle>`;
+  }).join('');
+
+  return `<svg width="100%" viewBox="0 0 ${size} ${size}" class="flavor-map-svg">${gridLines}${axisCross}${quadLabels}${dots}${axisLabels}</svg>`;
+}
+
+function flavorMapSectionHtml() {
+  const points = computeFlavorMapPoints();
+  let bodyHtml;
+  if (points.length === 0) {
+    bodyHtml = `
+      <div class="empty-state">
+        <div class="empty-title">まだ味の記録がありません</div>
+        <div class="empty-desc">豆の追加・編集画面で酸味・コクを入力すると<br>フレーバーマップに表示されます</div>
+      </div>
+    `;
+  } else {
+    bodyHtml = `
+      <div class="flavor-map-card">
+        ${flavorMapSvg(points, 280)}
+        <div class="flavor-map-legend">
+          <span class="flavor-map-legend-item"><span class="flavor-map-legend-dot favorite"></span>お気に入り(★4以上)</span>
+          <span class="flavor-map-legend-item"><span class="flavor-map-legend-dot"></span>その他の豆</span>
+        </div>
+      </div>
+    `;
+  }
+  return `
+    <div class="preference-section-title">フレーバーマップ</div>
+    ${bodyHtml}
+  `;
+}
+
+/* ──────────────── 産地×焙煎度マトリクス(ヒートマップ、設計書3) ────────────────
+ * origin自由入力テキストをキーワード部分一致でグルーピングする。大文字小文字・
+ * 全角半角を問わない簡易正規化(NFKC+小文字化)で十分とする。 */
+const ORIGIN_GROUPS = [
+  { id: 'africa', label: 'アフリカ', keywords: ['アフリカ', 'エチオピア', 'ethiopia', 'ケニア', 'kenya', 'ルワンダ', 'rwanda', 'タンザニア', 'tanzania', 'ウガンダ', 'uganda', 'ブルンジ', 'burundi', 'イエメン', 'yemen'] },
+  { id: 'latin', label: '中南米', keywords: ['中南米', '南米', '中米', 'ブラジル', 'brazil', 'コロンビア', 'colombia', 'グアテマラ', 'guatemala', 'コスタリカ', 'costa rica', 'パナマ', 'panama', 'ホンジュラス', 'honduras', 'ペルー', 'peru', 'エルサルバドル', 'el salvador', 'ニカラグア', 'nicaragua', 'メキシコ', 'mexico', 'ボリビア', 'bolivia', 'エクアドル', 'ecuador'] },
+  { id: 'asia_pacific', label: 'アジア・太平洋', keywords: ['アジア', '太平洋', 'インドネシア', 'indonesia', 'ベトナム', 'vietnam', 'インド', 'india', '中国', 'china', 'パプアニューギニア', 'papua', 'ハワイ', 'hawaii', 'タイ', 'thailand', 'ラオス', 'laos', '台湾', 'taiwan', 'フィリピン', 'philippines', '東ティモール', 'timor'] },
+];
+
+// 全角半角・大文字小文字を問わない簡易正規化(NFKC+小文字化)。
+function _normalizeOriginText(s) {
+  return (s || '').normalize('NFKC').toLowerCase();
+}
+
+// originの自由入力テキストをキーワード部分一致でORIGIN_GROUPSのいずれかに分類する。
+// 空文字は「未設定」、いずれにも一致しなければ「その他/不明」として集計に含める(除外しない)。
+function groupOrigin(originString) {
+  const norm = _normalizeOriginText(originString);
+  if (!norm) return '未設定';
+  for (const group of ORIGIN_GROUPS) {
+    if (group.keywords.some((kw) => norm.includes(_normalizeOriginText(kw)))) return group.label;
+  }
+  return 'その他/不明';
+}
+
+const ORIGIN_GROUP_ROW_LABELS = [...ORIGIN_GROUPS.map((g) => g.label), 'その他/不明', '未設定'];
+
+// 産地グループ×焙煎度のセルごとに、rating>0のentriesを集めて平均★評価・件数(豆の種類数)を算出する。
+// roast未設定の豆は列に入れられないため集計から除外する(呼び出し側で件数を注記する)。
+function computeOriginRoastMatrix() {
+  const cells = {}; // key: `${rowLabel}__${roast}` -> { sum, count, beanIds:Set }
+  let unroastedCount = 0;
+  const usedRowLabels = new Set();
+
+  beansCache.forEach((bean) => {
+    if (!bean.roast || !ROAST_VALUES.includes(bean.roast)) {
+      unroastedCount++;
+      return;
+    }
+    const rowLabel = groupOrigin(bean.origin);
+    usedRowLabels.add(rowLabel);
+    const key = rowLabel + '__' + bean.roast;
+    if (!cells[key]) cells[key] = { sum: 0, ratedCount: 0, beanIds: new Set() };
+    const beanRatedEntries = entriesCache.filter((e) => e.beanId === bean.id && e.rating > 0);
+    if (beanRatedEntries.length > 0) {
+      cells[key].beanIds.add(bean.id);
+      beanRatedEntries.forEach((e) => {
+        cells[key].sum += e.rating;
+        cells[key].ratedCount += 1;
+      });
+    }
+  });
+
+  const rows = ORIGIN_GROUP_ROW_LABELS.filter((label) => usedRowLabels.has(label)).map((rowLabel) => {
+    const cellsForRow = ROAST_VALUES.map((roast) => {
+      const key = rowLabel + '__' + roast;
+      const c = cells[key];
+      if (!c || c.beanIds.size === 0) return { avgRating: 0, beanCount: 0, hasData: false };
+      return { avgRating: c.sum / c.ratedCount, beanCount: c.beanIds.size, hasData: true };
+    });
+    return { rowLabel, cells: cellsForRow };
+  });
+
+  return { rows, unroastedCount };
+}
+
+// セルの平均★評価に応じたopacity(0〜1)を返す。var(--caramel)ベースのtint表現に使う。
+function _originRoastCellOpacity(avgRating) {
+  if (avgRating <= 0) return 0;
+  return Math.min(1, 0.18 + (avgRating / 5) * 0.7);
+}
+
+function originRoastMatrixSectionHtml() {
+  const { rows, unroastedCount } = computeOriginRoastMatrix();
+  let bodyHtml;
+  if (rows.length === 0) {
+    bodyHtml = `
+      <div class="empty-state">
+        <div class="empty-title">まだ産地×焙煎度のデータがありません</div>
+        <div class="empty-desc">豆の産地・焙煎度を記録して<br>★評価付きのひとことを書くと表示されます</div>
+      </div>
+    `;
+  } else {
+    const headerRow = `
+      <div class="origin-roast-row origin-roast-header">
+        <div class="origin-roast-row-label"></div>
+        ${ROAST_VALUES.map((r) => `<div class="origin-roast-col-label">${escapeHtml(r)}</div>`).join('')}
+      </div>
+    `;
+    const dataRows = rows.map((row) => `
+      <div class="origin-roast-row">
+        <div class="origin-roast-row-label">${escapeHtml(row.rowLabel)}</div>
+        ${row.cells.map((cell) => {
+          if (!cell.hasData) {
+            return `<div class="origin-roast-cell empty-zone"><div class="origin-roast-cell-value">-</div><div class="origin-roast-cell-count">未経験ゾーン</div></div>`;
+          }
+          const opacity = _originRoastCellOpacity(cell.avgRating);
+          return `<div class="origin-roast-cell" style="--cell-opacity:${opacity}"><div class="origin-roast-cell-value">${cell.avgRating.toFixed(1)}</div><div class="origin-roast-cell-count">${cell.beanCount}種</div></div>`;
+        }).join('')}
+      </div>
+    `).join('');
+    bodyHtml = `
+      <div class="origin-roast-matrix-card">
+        <div class="origin-roast-grid">${headerRow}${dataRows}</div>
+        <div class="origin-roast-legend">
+          <span class="origin-roast-legend-swatch" style="--cell-opacity:0.2"></span>低い
+          <span class="origin-roast-legend-swatch" style="--cell-opacity:0.5"></span>普通
+          <span class="origin-roast-legend-swatch" style="--cell-opacity:0.88"></span>高い
+        </div>
+        ${unroastedCount > 0 ? `<div class="origin-roast-note">焙煎度未設定の豆が${unroastedCount}件あります</div>` : ''}
+      </div>
+    `;
+  }
+  return `
+    <div class="preference-section-title">産地×焙煎度マップ</div>
+    ${bodyHtml}
+  `;
+}
+
 function preferenceRecommendationCardHtml(rec) {
   return `
     <div class="preference-reco-card">
@@ -742,7 +964,10 @@ function renderPreferenceScreen() {
     `;
   }
 
-  container.innerHTML = preferenceSummaryHtml() + `<div class="preference-analysis-section">${analysisSectionHtml}</div>`;
+  container.innerHTML = preferenceSummaryHtml() +
+    `<div class="flavor-map-section">${flavorMapSectionHtml()}</div>` +
+    `<div class="origin-roast-section">${originRoastMatrixSectionHtml()}</div>` +
+    `<div class="preference-analysis-section">${analysisSectionHtml}</div>`;
 }
 
 async function runPreferenceAnalysis() {

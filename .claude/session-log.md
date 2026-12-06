@@ -43,3 +43,41 @@
 - 本番PM2プロセス(`mamelog`、ポート3011)は本セッション内で`pm2 restart mamelog`済み(ユーザーの事前承認あり、個人データを保存しない構成のためリスク低)。これにより`server.js`の変更(新エンドポイント`/api/recommend`)は既に本番(https://coffee.willoa.net/)で有効
 - ローカルコミットのみ実施。`main`・`release`いずれのリモートへのpushも未実施(orchestratorのデフォルト方針により、ユーザーが明示的に指示するまで待機。`release`ブランチへのpushはTestFlightビルドを自動トリガーするため特に注意)
 - UIの詳細なビジュアル確認(スクリーンショット)は未実施。次回、実機または複数ビューポートでボトムナビ4タブの収まり・「好み」タブの表示を確認することを推奨
+
+## 2026-12-06 「好み」タブにフレーバーマップ・産地×焙煎度マトリクスを追加、設計書3に基づく実装(builder→checker→closer)
+
+### 背景
+ユーザーとの壁打ちで承認された2つの可視化(散布図・ヒートマップ)を「好み」タブに追加する依頼。いずれもAI呼び出し不要、既存の`beansCache`/`entriesCache`をクライアント側で集計するだけの機能。新規API・新規DBストア・新規フィールドは一切追加しない方針で合意済み(設計書3、`.claude/plan.md`参照)。
+
+### 内容(builder)
+- `public/js/app.js`:
+  - `computeFlavorMapPoints()`: taste入力済み(酸味>0またはコク>0)の豆のみを散布図用データ`{beanId, name, x, y, avgRating, isFavorite}`に変換。既存`computeBeanRating()`を再利用。`FLAVOR_MAP_FAVORITE_THRESHOLD = 4`でお気に入り判定(avgRating===0の豆も最小サイズで描画し除外しない)
+  - `flavorMapSvg(points, size)`: `tasteRadarSvg()`と同じ「テンプレート文字列でSVG手書き組み立て」方式。X軸=酸味・Y軸=コクの線形マッピング、Y軸はSVG座標系(上0)のため`size - scale(y)`で反転。4象限ラベル(「穏やか・軽やか」「さっぱり・華やか」「コク深い・まろやか」「パワフル・鮮烈」)を低opacity(0.45)で背景寄りに配置し、データ点より手前に出さない
+  - `flavorMapSectionHtml()`: taste入力済みの豆が0件の場合は既存`.empty-state`クラスで空状態を表示
+  - `ORIGIN_GROUPS`(新規定数、3グループ: アフリカ/中南米/アジア・太平洋、各日英キーワード)+`groupOrigin(originString)`(新規ヘルパー、NFKC正規化+小文字化で全角半角・大文字小文字を問わず部分一致判定。未一致は「その他/不明」、空文字は「未設定」として集計に含める)
+  - `computeOriginRoastMatrix()`: 産地グループ×`ROAST_VALUES`(5段階)のセルごとに、紐づく`entries`のうち`rating > 0`のものを集めて平均★評価・豆の種類数を算出。`roast`未設定の豆は集計から除外し`unroastedCount`として個別に返す
+  - `originRoastMatrixSectionHtml()`: ヒートマップHTML生成。rating>0のentryが無いセルは「未経験ゾーン」(数値は「-」)、`unroastedCount > 0`の場合は「焙煎度未設定の豆が◯件あります」の注記を表示。産地グループ・焙煎度列ともに1件もデータが無い場合は`.empty-state`を表示
+  - `renderPreferenceScreen()`を修正し、記録サマリーの直下にフレーバーマップ→産地×焙煎度マップの順でセクションを追加(AI傾向分析・おすすめは変更せず最下部のまま)
+- `public/css/style.css`:
+  - `.flavor-map-section`/`.flavor-map-card`/`.flavor-map-svg`/`.flavor-map-legend`等(散布図カード+凡例)、`.origin-roast-section`/`.origin-roast-matrix-card`/`.origin-roast-grid`/`.origin-roast-cell`(背景色の濃さはCSS変数`--cell-opacity`経由で`var(--caramel)`のopacity変化として表現)/`.origin-roast-legend`/`.origin-roast-note`等(ヒートマップ+凡例+注記)を新設。既存CSS変数(`--warm-white`/`--sand`/`--caramel`/`--text-muted`/`--radius-card`/`--shadow-card`等)のみ使用、生のhex値はインラインに書いていない
+- `public/sw.js`: `CACHE_NAME`を`'beandiary-v97'`→`'beandiary-v98'`に更新
+
+### 検証(checker)
+- `node --check public/js/app.js`で構文エラーなし。CSSの`{`/`}`数が一致(312/312)していることを確認
+- `git diff --stat`で変更対象が`public/js/app.js`・`public/css/style.css`・`public/sw.js`の3ファイルのみであることを確認(設計書通り`server.js`・iOS関連・新規API・新規DBストアへの変更なし)
+- VM(`node:vm`)上で実際の`app.js`を読み込み、`computeFlavorMapPoints()`/`computeOriginRoastMatrix()`/`groupOrigin()`/`flavorMapSvg()`/各セクションHTML生成関数を直接呼び出して動作確認:
+  - taste未入力の豆(酸味=0・コク=0)は散布図から除外、焙煎度未設定の豆は散布図には残る(taste入力済みなら対象)が産地×焙煎度マトリクスからは除外(`unroastedCount`で件数カウント)ことを確認
+  - 評価なし(avgRating=0)の豆が散布図から除外されず、最小サイズの通常点として描画されることを確認(「評価なし≠低評価」の受け入れ基準を満たす)
+  - `groupOrigin()`で「エチオピア」→アフリカ、「ブラジル」→中南米、未知の文字列→その他/不明、空文字→未設定への分類を確認
+  - rating>0のentryが無いセルが「未経験ゾーン」(`hasData:false`)として出力されることを確認
+  - beans/entriesが空の場合、両セクションとも`.empty-state`を含むHTMLが返ることを確認
+- 🟡軽微(発見・修正済み): 新規追加したヒートマップCSSの一部(`.origin-roast-cell-count`とその`.empty-zone`変種)がCLAUDE.mdの最小フォントサイズ11px規約に違反(10.5px/10px)していたため、11pxに修正。修正後、新規追加分のCSS・SVGインラインテキストのfont-sizeがいずれも11px以上であることを再確認(SVG側は元々`Math.max(11, ...)`で下限を設けており問題なし)
+- `<input>`要素は本機能で追加していないため16px規約は対象外。生hex値のインライン使用なし(grep確認済み)
+- ダークモード: 新規CSSは全て`html[data-theme="dark"]`で再定義される既存変数経由のため、追加のダークモード専用ルールなしで自動対応される想定(変数の対応関係を確認済み、実機でのスクリーンショット確認は未実施)
+- PM2 `mamelog`(ポート3011)を再起動し正常稼働を確認。`curl`で`/`・`/js/app.js`・`/sw.js`がいずれも200、`sw.js`の`CACHE_NAME`が`beandiary-v98`に更新されていることを確認
+- 🔴Critical: なし
+
+### 申し送り
+- 本番PM2プロセス(`mamelog`、ポート3011)は本セッション内で`pm2 restart mamelog`済み。この機能は完全にクライアント側のみの変更のため、サーバー再起動は実質的に不要だったが手順を踏襲した
+- ローカルコミットのみ実施。`main`・`release`いずれのリモートへのpushも未実施(orchestratorのデフォルト方針、ユーザーが明示的に指示するまで待機)
+- UIの詳細なビジュアル確認(実機・複数ビューポートでのスクリーンショット確認)は本セッションでは未実施(関数レベルの動作確認はnode:vmで実施済み)。特にフレーバーマップの象限ラベルの視認性(低opacity指定が狙い通り「背景寄り」に見えるか)・ヒートマップの横スクロール/折り返し(5列固定グリッドが狭い端末幅で収まるか)は次回ブラウザでの確認を推奨
