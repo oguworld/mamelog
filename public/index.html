@@ -412,7 +412,7 @@
   <section class="screen" id="screen-entry-edit">
     <div class="add-header">
       <button class="link-btn" id="entry-edit-cancel-btn">キャンセル</button>
-      <h1 id="entry-edit-title">ひとことを編集</h1>
+      <h1>ひとことを編集</h1>
       <button class="link-btn primary" id="entry-edit-save-btn">保存</button>
     </div>
     <div class="add-form">
@@ -424,11 +424,19 @@
         </div>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7A6455" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
       </button>
-      <div id="entry-edit-taste-fields" style="display:flex;flex-direction:column;gap:14px">
-        <div class="rating-input" id="entry-edit-rating"></div>
-        <input type="text" id="entry-edit-brew" class="entry-brew-input" placeholder="淹れ方(任意)">
+      <div class="entry-kind-block" id="entry-edit-kind-block">
+        <div class="entry-kind-head">
+          <span class="entry-kind-label" id="entry-edit-kind-label">☕ 豆へのひとこと</span>
+          <button class="round-btn ghost" id="entry-edit-voice-btn" aria-label="音声入力" onclick="if(!_touchGuard()) toggleVoiceInput('entry-edit-text', 'entry-edit-voice-btn')">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          </button>
+        </div>
+        <div id="entry-edit-taste-fields" style="display:flex;flex-direction:column;gap:14px">
+          <div class="rating-input" id="entry-edit-rating"></div>
+          <input type="text" id="entry-edit-brew" class="entry-brew-input" placeholder="淹れ方(任意)">
+        </div>
+        <textarea id="entry-edit-text" class="quick-entry-textfield" rows="5" oninput="autoGrowTextarea(this)"></textarea>
       </div>
-      <textarea id="entry-edit-text" class="quick-entry-textfield" rows="5" oninput="autoGrowTextarea(this)"></textarea>
     </div>
   </section>
   </div>

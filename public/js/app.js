@@ -2191,11 +2191,14 @@ function startEditEntry() {
   const cancelBtn = document.getElementById('entry-edit-cancel-btn');
   const beanThumb = document.getElementById('entry-edit-bean-thumb');
   const beanLabel = document.getElementById('entry-edit-bean-label');
-  const titleEl = document.getElementById('entry-edit-title');
+  const kindBlock = document.getElementById('entry-edit-kind-block');
+  const kindLabel = document.getElementById('entry-edit-kind-label');
   const tasteFields = document.getElementById('entry-edit-taste-fields');
 
-  // 編集対象は既にkindが確定した1件のため、新規シートと違い該当側のフォームだけを出す(設計書2)
-  titleEl.textContent = kind === 'daily' ? '📝 日常のひとことを編集' : '☕ 豆へのひとことを編集';
+  // 編集対象は既にkindが確定した1件のため、新規シートと違い該当側のフォームだけを出す(設計書2)。
+  // 見た目は新規シートのentry-kind-blockカードと揃える(2026-12-06実機報告)
+  kindBlock.className = 'entry-kind-block ' + (kind === 'daily' ? 'daily' : 'taste');
+  kindLabel.textContent = kind === 'daily' ? '📝 日常のひとこと' : '☕ 豆へのひとこと';
   tasteFields.style.display = kind === 'daily' ? 'none' : 'flex';
   input.placeholder = kind === 'daily' ? '今日あったことをひとこと…' : '味や香りの気づきをひとこと…';
   input.rows = kind === 'daily' ? 4 : 2;
