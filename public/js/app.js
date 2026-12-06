@@ -697,24 +697,22 @@ function _normalizeOriginText(s) {
 }
 
 // originの自由入力テキストをキーワード部分一致でORIGIN_GROUPSのいずれかに分類する。
-// 空文字は「未設定」、いずれにも一致しなければ「その他」として集計に含める(除外しない)。
+// 空文字・いずれのキーワードにも一致しない場合は両方とも「その他」に含める(除外しない)。
 function groupOrigin(originString) {
   const norm = _normalizeOriginText(originString);
-  if (!norm) return '未設定';
   for (const group of ORIGIN_GROUPS) {
     if (group.keywords.some((kw) => norm.includes(_normalizeOriginText(kw)))) return group.label;
   }
   return 'その他';
 }
 
-const ORIGIN_GROUP_ROW_LABELS = [...ORIGIN_GROUPS.map((g) => g.label), 'その他', '未設定'];
+const ORIGIN_GROUP_ROW_LABELS = [...ORIGIN_GROUPS.map((g) => g.label), 'その他'];
 
 // 産地グループ×焙煎度のセルごとに、rating>0のentriesを集めて平均★評価・件数(豆の種類数)を算出する。
-// roast未設定の豆は列に入れられないため集計から除外する(呼び出し側で件数を注記する)。
+// roast未設定の豆は行に入れられないため集計から除外する(呼び出し側で件数を注記する)。
 function computeOriginRoastMatrix() {
   const cells = {}; // key: `${rowLabel}__${roast}` -> { sum, count, beanIds:Set }
   let unroastedCount = 0;
-  const usedRowLabels = new Set();
 
   beansCache.forEach((bean) => {
     if (!bean.roast || !ROAST_VALUES.includes(bean.roast)) {
@@ -722,7 +720,6 @@ function computeOriginRoastMatrix() {
       return;
     }
     const rowLabel = groupOrigin(bean.origin);
-    usedRowLabels.add(rowLabel);
     const key = rowLabel + '__' + bean.roast;
     if (!cells[key]) cells[key] = { sum: 0, ratedCount: 0, beanIds: new Set() };
     const beanRatedEntries = entriesCache.filter((e) => e.beanId === bean.id && e.rating > 0);
@@ -735,7 +732,9 @@ function computeOriginRoastMatrix() {
     }
   });
 
-  const rows = ORIGIN_GROUP_ROW_LABELS.filter((label) => usedRowLabels.has(label)).map((rowLabel) => {
+  // 産地グループは実際の記録の有無に関わらず常に全行を表示する(「まだ試していない地域」が
+  // 分かることが産地×焙煎度マップの狙いのひとつのため、データ0件でも行ごと隠さない)。
+  const rows = ORIGIN_GROUP_ROW_LABELS.map((rowLabel) => {
     const cellsForRow = ROAST_VALUES.map((roast) => {
       const key = rowLabel + '__' + roast;
       const c = cells[key];
@@ -765,8 +764,9 @@ function _originRoastCellOpacity(avgRating, minRating, maxRating) {
 
 function originRoastMatrixSectionHtml() {
   const { rows, unroastedCount, minRating, maxRating } = computeOriginRoastMatrix();
+  const hasAnyRoastedBean = beansCache.some((b) => b.roast && ROAST_VALUES.includes(b.roast));
   let bodyHtml;
-  if (rows.length === 0) {
+  if (!hasAnyRoastedBean) {
     bodyHtml = `
       <div class="empty-state">
         <div class="empty-title">まだ産地×焙煎度のデータがありません</div>
