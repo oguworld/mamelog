@@ -302,7 +302,6 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 .origin-roast-cell-value { font-size: 13px; font-weight: 700; color: var(--espresso); }
 .origin-roast-cell.empty-zone .origin-roast-cell-value { color: var(--text-muted); }
 .origin-roast-cell-count { font-size: 11px; color: var(--espresso); opacity: 0.85; }
-.origin-roast-cell.empty-zone .origin-roast-cell-count { color: var(--text-muted); font-size: 11px; }
 .origin-roast-legend { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-muted); }
 .origin-roast-legend-swatch {
   display: inline-block; width: 16px; height: 16px; border-radius: 4px;

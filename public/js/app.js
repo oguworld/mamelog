@@ -716,23 +716,17 @@ function flavorMapSvg(points, size) {
   const midX = pad + plotSize / 2;
   const midY = pad + plotSize / 2;
 
-  // グリッド(0〜5の目盛り線)
-  const gridLines = [0, 1, 2, 3, 4, 5].map((g) => {
-    const gx = scale(g);
-    const gy = scale(g);
-    return `<line x1="${gx}" y1="${pad}" x2="${gx}" y2="${size - pad}" stroke="var(--sand)" stroke-width="1"/>` +
-      `<line x1="${pad}" y1="${size - gy}" x2="${size - pad}" y2="${size - gy}" stroke="var(--sand)" stroke-width="1"/>`;
-  }).join('');
+  // 中央を通る十字線のみ(5×5の目盛りグリッドは象限ラベル・データ点と重なり視認性を下げるため削除)
   const axisCross = `<line x1="${midX}" y1="${pad}" x2="${midX}" y2="${size - pad}" stroke="var(--sand)" stroke-width="1.5"/>` +
     `<line x1="${pad}" y1="${midY}" x2="${size - pad}" y2="${midY}" stroke="var(--sand)" stroke-width="1.5"/>`;
 
-  // 象限ラベル(データ点より手前に出さないよう低コントラストで背景寄りに配置)
-  const quadLabelFontSize = Math.max(11, size * 0.034);
+  // 象限ラベル(各象限の外側の角付近に小さく・低コントラストで配置し、データ点と重なりにくくする)
+  const quadLabelFontSize = Math.max(11, size * 0.03);
   const quadLabels = `
-    <text x="${pad + plotSize * 0.25}" y="${pad + plotSize * 0.78}" text-anchor="middle" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.45">穏やか・軽やか</text>
-    <text x="${pad + plotSize * 0.75}" y="${pad + plotSize * 0.78}" text-anchor="middle" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.45">さっぱり・華やか</text>
-    <text x="${pad + plotSize * 0.25}" y="${pad + plotSize * 0.22}" text-anchor="middle" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.45">コク深い・まろやか</text>
-    <text x="${pad + plotSize * 0.75}" y="${pad + plotSize * 0.22}" text-anchor="middle" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.45">パワフル・鮮烈</text>
+    <text x="${pad + plotSize * 0.03}" y="${size - pad * 0.45}" text-anchor="start" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.35">穏やか・軽やか</text>
+    <text x="${size - pad * 0.45}" y="${size - pad * 0.45}" text-anchor="end" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.35">さっぱり・華やか</text>
+    <text x="${pad + plotSize * 0.03}" y="${pad * 0.9}" text-anchor="start" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.35">コク深い・まろやか</text>
+    <text x="${size - pad * 0.45}" y="${pad * 0.9}" text-anchor="end" font-size="${quadLabelFontSize}" fill="var(--text-muted)" opacity="0.35">パワフル・鮮烈</text>
   `;
 
   // 軸ラベル
@@ -755,7 +749,7 @@ function flavorMapSvg(points, size) {
     return `${glow}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.5" opacity="${p.isFavorite ? 0.95 : 0.75}"><title>${escapeHtml(p.name)}</title></circle>`;
   }).join('');
 
-  return `<svg width="100%" viewBox="0 0 ${size} ${size}" class="flavor-map-svg">${gridLines}${axisCross}${quadLabels}${dots}${axisLabels}</svg>`;
+  return `<svg width="100%" viewBox="0 0 ${size} ${size}" class="flavor-map-svg">${axisCross}${quadLabels}${dots}${axisLabels}</svg>`;
 }
 
 function flavorMapSectionHtml() {
@@ -791,7 +785,7 @@ function flavorMapSectionHtml() {
 const ORIGIN_GROUPS = [
   { id: 'africa', label: 'アフリカ', keywords: ['アフリカ', 'エチオピア', 'ethiopia', 'ケニア', 'kenya', 'ルワンダ', 'rwanda', 'タンザニア', 'tanzania', 'ウガンダ', 'uganda', 'ブルンジ', 'burundi', 'イエメン', 'yemen'] },
   { id: 'latin', label: '中南米', keywords: ['中南米', '南米', '中米', 'ブラジル', 'brazil', 'コロンビア', 'colombia', 'グアテマラ', 'guatemala', 'コスタリカ', 'costa rica', 'パナマ', 'panama', 'ホンジュラス', 'honduras', 'ペルー', 'peru', 'エルサルバドル', 'el salvador', 'ニカラグア', 'nicaragua', 'メキシコ', 'mexico', 'ボリビア', 'bolivia', 'エクアドル', 'ecuador'] },
-  { id: 'asia_pacific', label: 'アジア・太平洋', keywords: ['アジア', '太平洋', 'インドネシア', 'indonesia', 'ベトナム', 'vietnam', 'インド', 'india', '中国', 'china', 'パプアニューギニア', 'papua', 'ハワイ', 'hawaii', 'タイ', 'thailand', 'ラオス', 'laos', '台湾', 'taiwan', 'フィリピン', 'philippines', '東ティモール', 'timor'] },
+  { id: 'asia_pacific', label: 'アジア', keywords: ['アジア', '太平洋', 'インドネシア', 'indonesia', 'ベトナム', 'vietnam', 'インド', 'india', '中国', 'china', 'パプアニューギニア', 'papua', 'ハワイ', 'hawaii', 'タイ', 'thailand', 'ラオス', 'laos', '台湾', 'taiwan', 'フィリピン', 'philippines', '東ティモール', 'timor'] },
 ];
 
 // 全角半角・大文字小文字を問わない簡易正規化(NFKC+小文字化)。
@@ -848,17 +842,26 @@ function computeOriginRoastMatrix() {
     return { rowLabel, cells: cellsForRow };
   });
 
-  return { rows, unroastedCount };
+  // 色の濃淡はmin-max正規化のため、実際にデータが存在するセルの平均★評価の範囲を求める。
+  const ratedAvgs = rows.flatMap((row) => row.cells.filter((c) => c.hasData).map((c) => c.avgRating));
+  const minRating = ratedAvgs.length > 0 ? Math.min(...ratedAvgs) : 0;
+  const maxRating = ratedAvgs.length > 0 ? Math.max(...ratedAvgs) : 0;
+
+  return { rows, unroastedCount, minRating, maxRating };
 }
 
 // セルの平均★評価に応じたopacity(0〜1)を返す。var(--caramel)ベースのtint表現に使う。
-function _originRoastCellOpacity(avgRating) {
+// 固定の0-5スケールではなく、実データのmin〜maxの範囲内で相対的に正規化する(狭いレンジでも濃淡の差が出るように)。
+// min===max(該当セルが1つしかない等)の場合はゼロ除算を避け、中間程度の濃さで表示する。
+function _originRoastCellOpacity(avgRating, minRating, maxRating) {
   if (avgRating <= 0) return 0;
-  return Math.min(1, 0.18 + (avgRating / 5) * 0.7);
+  if (maxRating <= minRating) return 0.5;
+  const t = (avgRating - minRating) / (maxRating - minRating);
+  return 0.18 + t * 0.7;
 }
 
 function originRoastMatrixSectionHtml() {
-  const { rows, unroastedCount } = computeOriginRoastMatrix();
+  const { rows, unroastedCount, minRating, maxRating } = computeOriginRoastMatrix();
   let bodyHtml;
   if (rows.length === 0) {
     bodyHtml = `
@@ -879,9 +882,9 @@ function originRoastMatrixSectionHtml() {
         <div class="origin-roast-row-label">${escapeHtml(row.rowLabel)}</div>
         ${row.cells.map((cell) => {
           if (!cell.hasData) {
-            return `<div class="origin-roast-cell empty-zone"><div class="origin-roast-cell-value">-</div><div class="origin-roast-cell-count">未経験ゾーン</div></div>`;
+            return `<div class="origin-roast-cell empty-zone"><div class="origin-roast-cell-value">-</div></div>`;
           }
-          const opacity = _originRoastCellOpacity(cell.avgRating);
+          const opacity = _originRoastCellOpacity(cell.avgRating, minRating, maxRating);
           return `<div class="origin-roast-cell" style="--cell-opacity:${opacity}"><div class="origin-roast-cell-value">${cell.avgRating.toFixed(1)}</div><div class="origin-roast-cell-count">${cell.beanCount}種</div></div>`;
         }).join('')}
       </div>
@@ -894,6 +897,7 @@ function originRoastMatrixSectionHtml() {
           <span class="origin-roast-legend-swatch" style="--cell-opacity:0.5"></span>普通
           <span class="origin-roast-legend-swatch" style="--cell-opacity:0.88"></span>高い
         </div>
+        <div class="origin-roast-note">- = この組み合わせはまだ記録がありません</div>
         ${unroastedCount > 0 ? `<div class="origin-roast-note">焙煎度未設定の豆が${unroastedCount}件あります</div>` : ''}
       </div>
     `;

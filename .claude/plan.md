@@ -203,3 +203,14 @@
 ## 未決定・実装時に詰める点
 
 (現時点でなし。実機・複数ビューポートでのビジュアル確認は未実施、次回フォローアップ推奨。詳細は`.claude/next.md`参照)
+
+## 補足: 視認性改善(2026-12-06、builder→checker→closer完了)
+
+releaseブランチへのpush・TestFlightビルド後、実機スクリーンショットで以下4点の視認性問題が見つかり、ユーザーと改善方針を合意して修正した。機能・集計ロジック・対象データの条件・象限ラベルの文言そのもの・産地グルーピングのキーワード判定は変更せず、見た目のみを修正している。
+
+1. **フレーバーマップのSVG**: taste 0-5スケールの5×5補助グリッド線(`gridLines`)が象限ラベル・データ点と重なって見づらかったため削除し、X軸・Y軸中央を通る十字線2本(`axisCross`)のみに変更。象限ラベル4種は各象限の「中央」から「外側の角」付近へ移動し、opacityを0.45→0.35にさらに下げた。データ点(`dots`)はSVG描画順でラベルより後(=手前)に出すよう順序を整理(`${axisCross}${quadLabels}${dots}${axisLabels}`)。縁取り(stroke)は現状維持
+2. **ヒートマップの空セル表記**: 「ー」+「未経験ゾーン」の4文字注記がセルごとに繰り返し表示されて煩雑だったため、空セルは「-」の1文字のみに変更。代わりにカード下部(凡例の直後)に1回だけ「- = この組み合わせはまだ記録がありません」を追加
+3. **ヒートマップの色の濃淡**: 平均★評価を固定0-5スケールでopacityにマッピングしていたため、実データ(3.5〜4.0のような狭いレンジ)では濃淡差がほとんど見えなかった。`computeOriginRoastMatrix()`が実際にデータが存在するセルの平均★評価の`minRating`/`maxRating`を算出して返すようにし、`_originRoastCellOpacity(avgRating, minRating, maxRating)`でmin-max正規化(`0.18 + ((avgRating-minRating)/(maxRating-minRating)) * 0.7`)に変更。`maxRating <= minRating`(該当セルが1つしかない等)の場合はゼロ除算を避け、中間程度の濃さ(0.5固定)で表示する。数字(平均★評価・件数)表示は従来通り
+4. **産地グループの行ラベル短縮**: `ORIGIN_GROUPS`の`asia_pacific`グループの表示名`label`を「アジア・太平洋」→「アジア」に短縮し、カード内での2行折り返しを解消。キーワード判定(`keywords`配列)自体は変更していない
+
+変更対象ファイルは`public/js/app.js`・`public/css/style.css`(不要になった`.origin-roast-cell.empty-zone .origin-roast-cell-count`ルールを削除)・`public/sw.js`(`CACHE_NAME`を`beandiary-v98`→`beandiary-v99`)の3ファイルのみ。検証は`node:vm`での関数レベル確認(SVG出力・min-max正規化・ゼロ除算回避・表示名)で行い、実機でのビジュアル再確認は次回のreleaseブランチpush後に推奨(詳細は`.claude/next.md`参照)。

@@ -81,3 +81,33 @@
 - 本番PM2プロセス(`mamelog`、ポート3011)は本セッション内で`pm2 restart mamelog`済み。この機能は完全にクライアント側のみの変更のため、サーバー再起動は実質的に不要だったが手順を踏襲した
 - ローカルコミットのみ実施。`main`・`release`いずれのリモートへのpushも未実施(orchestratorのデフォルト方針、ユーザーが明示的に指示するまで待機)
 - UIの詳細なビジュアル確認(実機・複数ビューポートでのスクリーンショット確認)は本セッションでは未実施(関数レベルの動作確認はnode:vmで実施済み)。特にフレーバーマップの象限ラベルの視認性(低opacity指定が狙い通り「背景寄り」に見えるか)・ヒートマップの横スクロール/折り返し(5列固定グリッドが狭い端末幅で収まるか)は次回ブラウザでの確認を推奨
+
+## 2026-12-06 フレーバーマップ・産地×焙煎度マップの視認性改善(実機スクリーンショットで発見、設計書3への補足・builder→checker→closer)
+
+### 背景
+前回セッションで実装したフレーバーマップ(散布図)・産地×焙煎度マトリクス(ヒートマップ)をリリースブランチにpush・TestFlightビルド後、実機スクリーンショットで4つの視認性問題が見つかった。ユーザーと改善方針を合意済み(機能・集計ロジック・対象データ・象限ラベルの文言そのもの・産地グルーピングのキーワード判定は変更しない、見た目のみ修正)。
+
+### 内容(builder)
+- `public/js/app.js`:
+  - `flavorMapSvg()`: 5×5の補助グリッド線(`gridLines`、taste 0-5スケールの目盛り線)を完全に削除し、X軸・Y軸中央を通る十字線(`axisCross`)2本のみに変更。象限ラベル4つを各象限の「中央」から「外側の角」付近(`text-anchor`をstart/endに変更し、パディングの0.03〜0.9倍の位置に配置)へ移動、opacityを0.45→0.35に下げてさらに低コントラスト化。SVG文字列の結合順を`${axisCross}${quadLabels}${dots}${axisLabels}`とし、データ点(`dots`)が象限ラベルより後(=手前)に描画されるようにした(縁取りstrokeは現状維持)
+  - `computeOriginRoastMatrix()`: 戻り値に`minRating`/`maxRating`を追加(実際にデータが存在するセルの平均★評価の最小値・最大値)。`_originRoastCellOpacity(avgRating, minRating, maxRating)`を固定0-5スケールから実データのmin-max正規化に変更(`0.18 + ((avgRating-minRating)/(maxRating-minRating)) * 0.7`)。`maxRating <= minRating`(該当セルが1つしかない等)の場合はゼロ除算を避け、固定で0.5(中間の濃さ)を返す
+  - `originRoastMatrixSectionHtml()`: 空セルのHTMLから「未経験ゾーン」の文言(`.origin-roast-cell-count`のdiv)を削除し、「-」の1文字のみに変更。代わりにカード下部(凡例の直後)に1回だけ「- = この組み合わせはまだ記録がありません」の注記`<div class="origin-roast-note">`を追加
+  - `ORIGIN_GROUPS`: `asia_pacific`グループの表示名`label`を「アジア・太平洋」→「アジア」に短縮(グルーピングのキーワード判定・ロジックは変更なし)
+- `public/css/style.css`: 空セル表記の変更に伴い不要になった`.origin-roast-cell.empty-zone .origin-roast-cell-count`ルールを削除。他の新規CSSクラス追加なし(既存クラスの流用のみ)
+- `public/sw.js`: `CACHE_NAME`を`'beandiary-v98'`→`'beandiary-v99'`に更新
+
+### 検証(checker)
+- `node -c public/js/app.js`で構文エラーなし
+- `node:vm`で実際の`app.js`から関数を抜き出して動作確認:
+  - `flavorMapSvg()`の出力SVG文字列に5×5グリッド線が含まれず、十字線2本のみであることを確認。象限ラベル4つが四隅寄りの座標・opacity 0.35で出力され、データ点(`<circle>`)がラベルより後に出現する(SVG描画順でラベルより手前)ことを確認
+  - `computeOriginRoastMatrix()`に2豆・レンジのあるケース(3.5★〜5★)と単一セルのみのケース(4★のみ、min===max)を与え、前者で`minRating`/`maxRating`が正しく算出されること、後者で`_originRoastCellOpacity(4,4,4)`が0.5(ゼロ除算なし)を返すことを確認。レンジのあるケースでは`_originRoastCellOpacity(3.5,3.5,5)`=0.18、`_originRoastCellOpacity(5,3.5,5)`=0.88と、観測範囲の両端が意図通りの濃淡になることを確認
+  - `groupOrigin('エチオピア')`→アフリカ、`groupOrigin('インドネシア')`→アジアとなり、キーワード判定ロジックは変更されていないが表示名のみ「アジア」になっていることを確認
+- `grep`で「未経験ゾーン」「アジア・太平洋」「gridLines」のいずれも全ファイルに残っていないことを確認
+- `git diff`で変更対象が`public/js/app.js`・`public/css/style.css`・`public/sw.js`の3ファイルのみ、集計ロジック(`computeFlavorMapPoints`・entries収集部分)・象限ラベルの文言そのもの・産地グルーピングのキーワード配列には変更がないことを確認
+- PM2 `mamelog`(ポート3011)を再起動し正常稼働(online、エラーログなし、`Bean Diary server listening on port 3011`)を確認
+- 🔴Critical: なし
+
+### 申し送り
+- 本番PM2プロセス(`mamelog`、ポート3011)は本セッション内で`pm2 restart mamelog`済み。この修正は完全にクライアント側のみの変更のため、サーバー再起動は実質的に不要だったが手順を踏襲した
+- ローカルコミットのみ実施。`main`・`release`いずれのリモートへのpushも未実施(ユーザーが実機で確認後、別途pushを指示する想定)
+- 今回も実機スクリーンショットでの最終確認はbuilder/checkerの手元では行っていない(node:vmでのロジック・SVG出力確認のみ)。次回releaseへのpush・TestFlightビルド後に改めて実機確認することを推奨
