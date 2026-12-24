@@ -618,23 +618,32 @@ function snapPreferenceAnalyzingProgressToComplete() {
   return new Promise((resolve) => setTimeout(resolve, 400));
 }
 
-// 記録した豆の種類数・日々の記録総数・★評価付き件数・記録開始からの日数を集計する。
+// entriesのcreatedAtを端末のローカル日付で日単位にまとめ、今日(今日まだ記録が無ければ昨日)から
+// 遡って途切れずに続く日数を返す(日々タブのカレンダーのドットと同じ日付の数え方)。
+function computeRecordStreak(entries, now = new Date()) {
+  const keyOf = (d) => _dateKey(d.getFullYear(), d.getMonth(), d.getDate());
+  const keys = new Set();
+  (entries || []).forEach((e) => {
+    if (!e || !e.createdAt) return;
+    const d = new Date(e.createdAt);
+    if (isNaN(d.getTime())) return;
+    keys.add(keyOf(d));
+  });
+  const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (!keys.has(keyOf(cursor))) cursor.setDate(cursor.getDate() - 1);
+  let streak = 0;
+  while (keys.has(keyOf(cursor))) { streak++; cursor.setDate(cursor.getDate() - 1); }
+  return streak;
+}
+
+// 記録した豆の種類数・日々の記録総数・★評価付き件数・連続記録日数を集計する。
 function computePreferenceSummary() {
   const ratedCount = entriesCache.filter((e) => e.rating > 0).length;
-  const createdDates = [
-    ...beansCache.map((b) => b.createdAt),
-    ...entriesCache.map((e) => e.createdAt),
-  ].filter(Boolean).map((d) => new Date(d).getTime()).filter((t) => !isNaN(t));
-  let days = 0;
-  if (createdDates.length > 0) {
-    const earliest = Math.min(...createdDates);
-    days = Math.max(0, Math.floor((Date.now() - earliest) / (24 * 60 * 60 * 1000)));
-  }
   return {
     beanCount: beansCache.length,
     entryCount: entriesCache.length,
     ratedCount,
-    days,
+    streakDays: computeRecordStreak(entriesCache),
   };
 }
 
@@ -674,8 +683,8 @@ function preferenceSummaryHtml() {
           <div class="label">★評価付きの記録</div>
         </div>
         <div class="preference-summary-card">
-          <div class="value">${s.days}</div>
-          <div class="label">日、記録を継続中</div>
+          <div class="value">${s.streakDays}</div>
+          <div class="label">日連続で記録中</div>
         </div>
       </div>
     </div>
